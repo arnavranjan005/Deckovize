@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Image,
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -210,6 +211,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
   };
 
   const handleSaveEdit = () => {
+    Keyboard.dismiss();
     const trimmed = draftText.trim();
     if (trimmed) {
       if (item.type === 'image') {

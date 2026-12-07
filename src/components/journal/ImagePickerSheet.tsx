@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import {
   Image,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -67,11 +70,19 @@ export const ImagePickerSheet: React.FC<ImagePickerSheetProps> = ({
   };
 
   return (
-    <View testID="image-picker-sheet" style={styles.backdrop}>
+    <KeyboardAvoidingView
+      testID="image-picker-sheet"
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+      style={styles.backdrop}
+    >
       <Pressable
         accessibilityLabel="Dismiss image picker"
         style={StyleSheet.absoluteFill}
-        onPress={onClose}
+        onPress={() => {
+          Keyboard.dismiss();
+          onClose();
+        }}
       />
       <GlassSurface
         variant="elevated"
@@ -79,77 +90,94 @@ export const ImagePickerSheet: React.FC<ImagePickerSheetProps> = ({
         style={[styles.sheet, shadows.floating]}
         contentStyle={styles.sheetInner}
       >
-        <View style={styles.header}>
-          <View>
-            <Text style={[typography.label, styles.eyebrow]}>
-              Moodboard Media
-            </Text>
-            <Text style={[typography.heading, styles.title]}>
-              Add an Image Card
-            </Text>
-          </View>
-          <Pressable
-            testID="image-picker-close-button"
-            accessibilityRole="button"
-            onPress={onClose}
-            style={styles.closePill}
-          >
-            <Text style={[typography.caption, styles.closeText]}>Close</Text>
-          </Pressable>
-        </View>
-
-        <TextInput
-          testID="image-caption-input"
-          value={caption}
-          onChangeText={setCaption}
-          placeholder="Optional moodboard caption..."
-          placeholderTextColor={colors.navyMuted}
-          style={[typography.body, styles.captionInput]}
-        />
-
-        <TactileButton
-          testID="image-picker-library-button"
-          label="Choose from Photo Library"
-          variant="navy"
-          onPress={handlePickFromDevice}
-        />
-
-        {statusMessage ? (
-          <Text testID="image-picker-status" style={[typography.caption, styles.statusText]}>
-            {statusMessage}
-          </Text>
-        ) : null}
-
-        <Text style={[typography.label, styles.sectionLabel]}>
-          Curated Deckoviz Moodboards
-        </Text>
-
         <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.presetRow}
+          keyboardShouldPersistTaps="handled"
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.sheetScrollContent}
         >
-          {MOODBOARD_PRESETS.map((preset) => (
-            <Pressable
-              key={preset.id}
-              testID={`moodboard-preset-${preset.id}`}
-              accessibilityRole="button"
-              onPress={() => handlePickPreset(preset)}
-              style={styles.presetCard}
-            >
-              <Image
-                source={preset.source}
-                style={styles.presetThumb}
-                resizeMode="cover"
-              />
-              <Text style={[typography.caption, styles.presetTitle]} numberOfLines={1}>
-                {preset.title}
+          <View style={styles.header}>
+            <View>
+              <Text style={[typography.label, styles.eyebrow]}>
+                Moodboard Media
               </Text>
+              <Text style={[typography.heading, styles.title]}>
+                Add an Image Card
+              </Text>
+            </View>
+            <Pressable
+              testID="image-picker-close-button"
+              accessibilityRole="button"
+              onPress={() => {
+                Keyboard.dismiss();
+                onClose();
+              }}
+              style={styles.closePill}
+            >
+              <Text style={[typography.caption, styles.closeText]}>Close</Text>
             </Pressable>
-          ))}
+          </View>
+
+          <TextInput
+            testID="image-caption-input"
+            value={caption}
+            onChangeText={setCaption}
+            placeholder="Optional moodboard caption..."
+            placeholderTextColor={colors.navyMuted}
+            style={[typography.body, styles.captionInput]}
+          />
+
+          <TactileButton
+            testID="image-picker-library-button"
+            label="Choose from Photo Library"
+            variant="navy"
+            onPress={() => {
+              Keyboard.dismiss();
+              void handlePickFromDevice();
+            }}
+          />
+
+          {statusMessage ? (
+            <Text testID="image-picker-status" style={[typography.caption, styles.statusText]}>
+              {statusMessage}
+            </Text>
+          ) : null}
+
+          <Text style={[typography.label, styles.sectionLabel]}>
+            Curated Deckoviz Moodboards
+          </Text>
+
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.presetRow}
+          >
+            {MOODBOARD_PRESETS.map((preset) => (
+              <Pressable
+                key={preset.id}
+                testID={`moodboard-preset-${preset.id}`}
+                accessibilityRole="button"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  handlePickPreset(preset);
+                }}
+                style={styles.presetCard}
+              >
+                <Image
+                  source={preset.source}
+                  style={styles.presetThumb}
+                  resizeMode="cover"
+                />
+                <Text style={[typography.caption, styles.presetTitle]} numberOfLines={1}>
+                  {preset.title}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
         </ScrollView>
       </GlassSurface>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -167,9 +195,12 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: '100%',
+    maxHeight: '88%',
   },
   sheetInner: {
     padding: spacing.lg,
+  },
+  sheetScrollContent: {
     gap: spacing.md,
   },
   header: {

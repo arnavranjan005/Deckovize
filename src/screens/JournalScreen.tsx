@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Keyboard,
+  KeyboardAvoidingView,
   LayoutChangeEvent,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -210,6 +213,7 @@ export const JournalScreen: React.FC = () => {
   const handleSubmitNote = () => {
     const trimmed = noteDraft.trim();
     if (!trimmed) return;
+    Keyboard.dismiss();
     void triggerLightHaptic();
     const created = addCanvasCard({
       type: 'text',
@@ -264,12 +268,18 @@ export const JournalScreen: React.FC = () => {
       style={styles.root}
     >
       {!isExpanded ? (
-        <GestureDetector gesture={compactPinchGesture}>
-          <ScrollView
-            testID="journal-compact-view"
-            contentContainerStyle={styles.compactContainer}
-            showsVerticalScrollIndicator={false}
-          >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+          style={styles.root}
+        >
+          <GestureDetector gesture={compactPinchGesture}>
+            <ScrollView
+              testID="journal-compact-view"
+              contentContainerStyle={styles.compactContainer}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
             <View style={styles.header}>
               <Text style={[typography.editorialDate, styles.dateLabel]}>
                 Sunday Reflection · Living Board
@@ -298,8 +308,9 @@ export const JournalScreen: React.FC = () => {
                 />
               ))}
             </View>
-          </ScrollView>
-        </GestureDetector>
+            </ScrollView>
+          </GestureDetector>
+        </KeyboardAvoidingView>
       ) : (
         <View testID="journal-expanded-view" style={styles.expandedStage}>
           <GlassSurface
@@ -394,11 +405,19 @@ export const JournalScreen: React.FC = () => {
       )}
 
       {showNoteComposer ? (
-        <View testID="journal-note-composer" style={styles.composerOverlay}>
+        <KeyboardAvoidingView
+          testID="journal-note-composer"
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+          style={styles.composerOverlay}
+        >
           <Pressable
             accessibilityLabel="Dismiss note composer"
             style={StyleSheet.absoluteFill}
-            onPress={() => setShowNoteComposer(false)}
+            onPress={() => {
+              Keyboard.dismiss();
+              setShowNoteComposer(false);
+            }}
           />
           <GlassSurface
             variant="elevated"
@@ -406,72 +425,93 @@ export const JournalScreen: React.FC = () => {
             style={[styles.composerSheet, shadows.floating]}
             contentStyle={styles.composerInner}
           >
-            <View style={styles.composerHeader}>
-              <Text style={[typography.heading, styles.composerTitle]}>
-                New Journal Card
-              </Text>
-              <Pressable
-                testID="journal-note-composer-cancel"
-                accessibilityRole="button"
-                onPress={() => setShowNoteComposer(false)}
-                style={styles.hudChip}
-              >
-                <Text style={[typography.caption, styles.hudChipText]}>Cancel</Text>
-              </Pressable>
-            </View>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.composerScrollContent}
+            >
+              <View style={styles.composerHeader}>
+                <Text style={[typography.heading, styles.composerTitle]}>
+                  New Journal Card
+                </Text>
+                <View style={styles.composerHeaderActions}>
+                  <Pressable
+                    testID="journal-note-composer-done"
+                    accessibilityRole="button"
+                    accessibilityLabel="Dismiss keyboard"
+                    onPress={() => Keyboard.dismiss()}
+                    style={styles.hudChip}
+                  >
+                    <Text style={[typography.caption, styles.hudChipText]}>Done</Text>
+                  </Pressable>
+                  <Pressable
+                    testID="journal-note-composer-cancel"
+                    accessibilityRole="button"
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setShowNoteComposer(false);
+                    }}
+                    style={styles.hudChip}
+                  >
+                    <Text style={[typography.caption, styles.hudChipText]}>Cancel</Text>
+                  </Pressable>
+                </View>
+              </View>
 
-            <TextInput
-              testID="journal-note-composer-input"
-              value={noteDraft}
-              onChangeText={setNoteDraft}
-              multiline
-              autoFocus
-              placeholder="Capture a visual reflection, room note, or creative seed..."
-              placeholderTextColor={colors.navyMuted}
-              style={[typography.body, styles.composerInput]}
-            />
+              <TextInput
+                testID="journal-note-composer-input"
+                value={noteDraft}
+                onChangeText={setNoteDraft}
+                multiline
+                autoFocus
+                placeholder="Capture a visual reflection, room note, or creative seed..."
+                placeholderTextColor={colors.navyMuted}
+                style={[typography.body, styles.composerInput]}
+              />
 
-            <View style={styles.tintSelectorRow}>
-              {CARD_TINT_ORDER.map((tint) => (
-                <Pressable
-                  key={tint}
-                  testID={`composer-tint-${tint}`}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    void triggerLightHaptic();
-                    setNoteTint(tint);
-                  }}
-                  style={[
-                    styles.tintPill,
-                    noteTint === tint && styles.tintPillActive,
-                  ]}
-                >
-                  <Text
+              <View style={styles.tintSelectorRow}>
+                {CARD_TINT_ORDER.map((tint) => (
+                  <Pressable
+                    key={tint}
+                    testID={`composer-tint-${tint}`}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      void triggerLightHaptic();
+                      setNoteTint(tint);
+                    }}
                     style={[
-                      typography.caption,
-                      styles.tintPillText,
-                      noteTint === tint && styles.tintPillTextActive,
+                      styles.tintPill,
+                      noteTint === tint && styles.tintPillActive,
                     ]}
                   >
-                    {tint === 'teal'
-                      ? 'Icy Teal'
-                      : tint === 'navy'
-                        ? 'Navy'
-                        : 'Porcelain'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+                    <Text
+                      style={[
+                        typography.caption,
+                        styles.tintPillText,
+                        noteTint === tint && styles.tintPillTextActive,
+                      ]}
+                    >
+                      {tint === 'teal'
+                        ? 'Icy Teal'
+                        : tint === 'navy'
+                          ? 'Navy'
+                          : 'Porcelain'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
 
-            <TactileButton
-              testID="journal-note-composer-submit"
-              label="Pin Card to Board"
-              variant="navy"
-              disabled={!noteDraft.trim()}
-              onPress={handleSubmitNote}
-            />
+              <TactileButton
+                testID="journal-note-composer-submit"
+                label="Pin Card to Board"
+                variant="navy"
+                disabled={!noteDraft.trim()}
+                onPress={handleSubmitNote}
+              />
+            </ScrollView>
           </GlassSurface>
-        </View>
+        </KeyboardAvoidingView>
       ) : null}
 
       <ImagePickerSheet
@@ -596,15 +636,23 @@ const styles = StyleSheet.create({
   },
   composerSheet: {
     width: '100%',
+    maxHeight: '88%',
   },
   composerInner: {
     padding: spacing.lg,
+  },
+  composerScrollContent: {
     gap: spacing.md,
   },
   composerHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  composerHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   composerTitle: {
     color: colors.navyPrimary,

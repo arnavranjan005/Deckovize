@@ -1,4 +1,5 @@
 import React from 'react';
+import { Keyboard } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -76,6 +77,11 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
       getByTestId('journal-note-composer-input'),
       'Frosted linen sconce by window'
     );
+    const dismissSpy = jest.spyOn(Keyboard, 'dismiss');
+    await fireEvent.press(getByTestId('journal-note-composer-done'));
+    expect(dismissSpy).toHaveBeenCalled();
+    dismissSpy.mockRestore();
+
     await fireEvent.press(getByTestId('composer-tint-teal'));
     await fireEvent.press(getByTestId('journal-note-composer-submit'));
 
