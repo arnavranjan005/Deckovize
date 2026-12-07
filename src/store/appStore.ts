@@ -12,6 +12,23 @@ import {
 
 const VOICE_STATE_ORDER: VoiceState[] = ['idle', 'listening', 'thinking', 'speaking'];
 
+const SCRIPTED_DEMO_TURNS: Array<{ role: 'user' | 'assistant'; text: string }> = [
+  {
+    role: 'assistant',
+    text: 'Softening the room glow to translucent porcelain with a gentle sea-glass rim along the wall.',
+  },
+  {
+    role: 'assistant',
+    text: 'Would you like to pair tonight’s palette with a quiet ambient rain cadence and an editorial prompt?',
+  },
+  {
+    role: 'assistant',
+    text: 'Pinned that mood: pale alabaster light anchored in deep midnight navy and a quiet coastal glow.',
+  },
+];
+
+let demoTurnCursor = 0;
+
 const INITIAL_CONVERSATION_TURNS: ConversationTurn[] = [
   {
     id: 'turn-seed-1',
@@ -151,7 +168,23 @@ export function createAppStore(): StoreApi<AppStore> {
       return turn;
     },
 
-    addScratchNote: (text) => {
+    advanceConversationTurn: () => {
+      const template =
+        SCRIPTED_DEMO_TURNS[demoTurnCursor % SCRIPTED_DEMO_TURNS.length];
+      demoTurnCursor += 1;
+      const turn: ConversationTurn = {
+        id: nextId('turn'),
+        role: template.role,
+        text: template.text,
+        createdAt: new Date().toISOString(),
+      };
+      set((state) => ({
+        conversationTurns: [...state.conversationTurns, turn],
+      }));
+      return turn;
+    },
+
+    addScratchNote: (text, pinnedItemId) => {
       const trimmed = text.trim();
       if (!trimmed) {
         return null;
@@ -160,6 +193,7 @@ export function createAppStore(): StoreApi<AppStore> {
         id: nextId('note'),
         text: trimmed,
         createdAt: new Date().toISOString(),
+        pinnedItemId,
       };
       set((state) => ({
         scratchNotes: [note, ...state.scratchNotes],
@@ -197,6 +231,42 @@ export function createAppStore(): StoreApi<AppStore> {
       }));
 
       return item;
+    },
+
+    pinNoteToJournal: (text: string, options?: SaveSnippetOptions) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return null;
+      }
+      const state = get();
+      const placement = computeNextCardPlacement(state.canvasItems);
+      const item: CanvasItem = {
+        id: nextId('card'),
+        type: options?.type ?? 'text',
+        tint: options?.tint ?? 'porcelain',
+        width: 244,
+        content: trimmed,
+        sourceTurnId: options?.sourceTurnId,
+        createdAt: new Date().toISOString(),
+        ...placement,
+      };
+      const note: ScratchNote = {
+        id: nextId('note'),
+        text: trimmed,
+        createdAt: new Date().toISOString(),
+        pinnedItemId: item.id,
+      };
+      set((prev) => ({
+        scratchNotes: [note, ...prev.scratchNotes],
+        canvasItems: [item, ...prev.canvasItems],
+        unreadJournalCount:
+          prev.activeTab === 'voice' ? prev.unreadJournalCount + 1 : 0,
+        lastSavedToast: {
+          id: nextId('toast'),
+          message: 'Pinned to Journal',
+        },
+      }));
+      return { note, item };
     },
 
     updateCanvasItem: (id, patch) => {

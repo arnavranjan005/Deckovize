@@ -1,24 +1,29 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  LayoutChangeEvent,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
-  withSpring,
-  withTiming,
 } from 'react-native-reanimated';
-import { colors, radii, shadows, spacing, springs } from '../theme/tokens';
+import { colors, radii, spacing } from '../theme/tokens';
 import { typography } from '../theme/typography';
-import { GlassSurface } from '../components/ui/GlassSurface';
-import { TactileButton } from '../components/ui/TactileButton';
 import { useAppStore } from '../store/appStore';
 import { VoiceState } from '../types/app';
-import { triggerLightHaptic } from '../utils/haptics';
+import { GlobularOrb } from '../components/voice/GlobularOrb';
+import { TranscriptPill } from '../components/voice/TranscriptPill';
+import { VoiceControlsBar } from '../components/voice/VoiceControlsBar';
+import { CaptureDrawer } from '../components/voice/CaptureDrawer';
 
 const VOICE_STATE_COPY: Record<VoiceState, { title: string; subtitle: string }> = {
   idle: {
     title: 'Calm & Ready',
-    subtitle: 'Tap the living orb or cycle state to interact with Vizzy.',
+    subtitle: 'Tap the living orb or pull up Capture to jot a thought.',
   },
   listening: {
     title: 'Listening Attentively',
@@ -35,191 +40,199 @@ const VOICE_STATE_COPY: Record<VoiceState, { title: string; subtitle: string }> 
 };
 
 export const VoiceScreenShell: React.FC = () => {
+  const insets = useSafeAreaInsets();
+  const windowDims = useWindowDimensions();
+
   const voiceState = useAppStore((s) => s.voiceState);
   const conversationTurns = useAppStore((s) => s.conversationTurns);
   const scratchNotes = useAppStore((s) => s.scratchNotes);
+  const setVoiceState = useAppStore((s) => s.setVoiceState);
   const cycleVoiceState = useAppStore((s) => s.cycleVoiceState);
-  const addScratchNote = useAppStore((s) => s.addScratchNote);
-  const saveSnippetToJournal = useAppStore((s) => s.saveSnippetToJournal);
+  const advanceConversationTurn = useAppStore((s) => s.advanceConversationTurn);
+  const pinNoteToJournal = useAppStore((s) => s.pinNoteToJournal);
 
-  const [draftText, setDraftText] = useState('');
-  const orbScale = useSharedValue(1);
+  const [stageHeight, setStageHeight] = useState(
+    Math.max(480, windowDims.height - 110)
+  );
+  const [isDemoAutoPlaying, setIsDemoAutoPlaying] = useState(false);
 
-  useEffect(() => {
-    const targetScale =
-      voiceState === 'listening'
-        ? 1.07
-        : voiceState === 'thinking'
-          ? 0.95
-          : voiceState === 'speaking'
-            ? 1.1
-            : 1;
-
-    orbScale.value = withRepeat(
-      withTiming(targetScale, { duration: voiceState === 'idle' ? 2400 : 900 }),
-      -1,
-      true
-    );
-  }, [voiceState, orbScale]);
-
-  const orbAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: withSpring(orbScale.value, springs.gentle) }],
-  }));
+  const drawerProgress = useSharedValue(0);
 
   const latestAssistantTurn =
     [...conversationTurns].reverse().find((t) => t.role === 'assistant') ??
     conversationTurns[0];
 
-  const handleSaveThought = () => {
-    const textToPin = draftText.trim() || latestAssistantTurn?.text || '';
-    if (!textToPin) return;
-    if (draftText.trim()) {
-      addScratchNote(draftText.trim());
+  const handleCycleState = useCallback(() => {
+    const next = cycleVoiceState();
+    if (next === 'speaking') {
+      advanceConversationTurn();
     }
-    saveSnippetToJournal(textToPin, {
-      type: draftText.trim() ? 'text' : 'quote',
-      tint: draftText.trim() ? 'porcelain' : 'teal',
-      sourceTurnId: draftText.trim() ? undefined : latestAssistantTurn?.id,
-    });
-    setDraftText('');
+  }, [cycleVoiceState, advanceConversationTurn]);
+
+  const handleSelectState = useCallback(
+    (next: VoiceState) => {
+      setVoiceState(next);
+      if (next === 'speaking') {
+        advanceConversationTurn();
+      }
+    },
+    [setVoiceState, advanceConversationTurn]
+  );
+
+  useEffect(() => {
+    if (!isDemoAutoPlaying) return;
+    const timer = setInterval(() => {
+      const next = cycleVoiceState();
+      if (next === 'speaking') {
+        advanceConversationTurn();
+      }
+    }, 2400);
+    return () => clearInterval(timer);
+  }, [isDemoAutoPlaying, cycleVoiceState, advanceConversationTurn]);
+
+  const handlePinNote = useCallback(
+    (text: string, isAiQuote: boolean) => {
+      pinNoteToJournal(text, {
+        type: isAiQuote ? 'quote' : 'text',
+        tint: isAiQuote ? 'teal' : 'porcelain',
+        sourceTurnId: isAiQuote ? latestAssistantTurn?.id : undefined,
+      });
+    },
+    [pinNoteToJournal, latestAssistantTurn]
+  );
+
+  const handleStageLayout = (event: LayoutChangeEvent) => {
+    const measured = event.nativeEvent.layout.height;
+    if (measured > 200) {
+      setStageHeight(measured);
+    }
   };
 
-  const handleOrbPress = () => {
-    void triggerLightHaptic();
-    cycleVoiceState();
-  };
+  const isCompactViewport = stageHeight < 610;
+  const orbSize = isCompactViewport ? 172 : 210;
+
+  const badgeAnimatedStyle = useAnimatedStyle(() => {
+    const progress = drawerProgress.value;
+    return {
+      transform: [{ translateY: -Math.min(progress, 1) * 28 }],
+      opacity: Math.max(0.25, 1 - Math.max(0, progress - 1) * 0.75),
+    };
+  });
+
+  const controlsAnimatedStyle = useAnimatedStyle(() => {
+    const progress = drawerProgress.value;
+    const fade = Math.max(0, Math.min(1, 1 - progress * 1.8));
+    return {
+      opacity: fade,
+      transform: [{ translateY: progress * 16 }],
+    };
+  });
 
   return (
-    <ScrollView
+    <View
       testID="voice-screen-shell"
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
+      onLayout={handleStageLayout}
+      style={styles.stage}
     >
-      <View style={styles.orbSection}>
-        <Pressable
-          testID="living-orb-button"
-          accessibilityRole="button"
-          accessibilityLabel="Living voice orb, tap to cycle state"
-          onPress={handleOrbPress}
-        >
-          <Animated.View style={[styles.orbHalo, orbAnimatedStyle]}>
-            <View style={styles.orbCore} />
+      <View
+        style={[
+          styles.mainContent,
+          isCompactViewport && styles.mainContentCompact,
+        ]}
+      >
+        <View style={styles.orbRegion}>
+          <GlobularOrb
+            voiceState={voiceState}
+            drawerProgress={drawerProgress}
+            onPress={handleCycleState}
+            size={orbSize}
+            testID="living-orb-button"
+          />
+
+          <Animated.View style={[styles.metaStack, badgeAnimatedStyle]}>
+            <View testID="voice-state-badge" style={styles.stateBadge}>
+              <View
+                style={[
+                  styles.stateDot,
+                  voiceState === 'speaking' && styles.stateDotActive,
+                ]}
+              />
+              <Text style={[typography.label, styles.stateLabel]}>
+                {voiceState}
+              </Text>
+            </View>
+            <Text
+              style={[
+                typography.editorialTitle,
+                styles.stateTitle,
+                isCompactViewport && styles.stateTitleCompact,
+              ]}
+            >
+              {VOICE_STATE_COPY[voiceState].title}
+            </Text>
+            <Text style={[typography.caption, styles.stateSubtitle]}>
+              {VOICE_STATE_COPY[voiceState].subtitle}
+            </Text>
           </Animated.View>
-        </Pressable>
-        <View testID="voice-state-badge" style={styles.stateBadge}>
-          <View style={styles.stateDot} />
-          <Text style={[typography.label, styles.stateLabel]}>
-            {voiceState}
-          </Text>
         </View>
-        <Text style={[typography.editorialTitle, styles.stateTitle]}>
-          {VOICE_STATE_COPY[voiceState].title}
-        </Text>
-        <Text style={[typography.caption, styles.stateSubtitle]}>
-          {VOICE_STATE_COPY[voiceState].subtitle}
-        </Text>
+
+        <View style={styles.lowerStack}>
+          <TranscriptPill
+            text={latestAssistantTurn?.text ?? ''}
+            voiceState={voiceState}
+            drawerProgress={drawerProgress}
+          />
+
+          <Animated.View style={controlsAnimatedStyle}>
+            <VoiceControlsBar
+              voiceState={voiceState}
+              isDemoAutoPlaying={isDemoAutoPlaying}
+              onSelectState={handleSelectState}
+              onCycleState={handleCycleState}
+              onToggleDemoAutoPlay={() => setIsDemoAutoPlaying((v) => !v)}
+            />
+          </Animated.View>
+        </View>
       </View>
 
-      <GlassSurface
-        variant="elevated"
-        style={styles.transcriptCard}
-        contentStyle={styles.cardInner}
-      >
-        <Text style={[typography.label, styles.cardKicker]}>
-          Latest AI Reflection
-        </Text>
-        <Text
-          testID="latest-ai-reflection"
-          style={[typography.editorialQuote, styles.quoteText]}
-        >
-          {latestAssistantTurn?.text}
-        </Text>
-        <View style={styles.actionRow}>
-          <TactileButton
-            testID="cycle-voice-state-button"
-            label="Cycle Orb State"
-            variant="glass"
-            onPress={() => {
-              cycleVoiceState();
-            }}
-            style={styles.flexBtn}
-          />
-          <TactileButton
-            testID="pin-ai-insight-button"
-            label="Pin Insight"
-            variant="tealChip"
-            onPress={() => {
-              if (latestAssistantTurn) {
-                saveSnippetToJournal(latestAssistantTurn.text, {
-                  type: 'quote',
-                  tint: 'teal',
-                  sourceTurnId: latestAssistantTurn.id,
-                });
-              }
-            }}
-            style={styles.flexBtn}
-          />
-        </View>
-      </GlassSurface>
-
-      <GlassSurface
-        variant="default"
-        style={styles.captureCard}
-        contentStyle={styles.cardInner}
-      >
-        <Text style={[typography.label, styles.cardKicker]}>
-          Quick Capture Pad ({scratchNotes.length} saved)
-        </Text>
-        <TextInput
-          testID="voice-draft-input"
-          value={draftText}
-          onChangeText={setDraftText}
-          placeholder="Jot a thought during voice mode…"
-          placeholderTextColor={colors.navyMuted}
-          multiline
-          style={[typography.body, styles.input]}
-        />
-        <TactileButton
-          testID="pin-to-journal-button"
-          label="Pin to Journal"
-          variant="navy"
-          onPress={handleSaveThought}
-        />
-      </GlassSurface>
-    </ScrollView>
+      <CaptureDrawer
+        stageHeight={stageHeight}
+        bottomInset={insets.bottom}
+        drawerProgress={drawerProgress}
+        latestAiText={latestAssistantTurn?.text ?? ''}
+        scratchNotes={scratchNotes}
+        onPinNote={handlePinNote}
+      />
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
+  stage: {
+    flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  mainContent: {
+    flex: 1,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-  },
-  orbSection: {
+    paddingTop: spacing.xs,
+    paddingBottom: 106,
+    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: spacing.md,
-    gap: spacing.xs + 2,
   },
-  orbHalo: {
-    width: 148,
-    height: 148,
-    borderRadius: radii.pill,
-    backgroundColor: colors.tealHalo,
+  mainContentCompact: {
+    paddingTop: 0,
+    paddingBottom: 98,
+  },
+  orbRegion: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xs,
+    gap: spacing.xs,
   },
-  orbCore: {
-    width: 108,
-    height: 108,
-    borderRadius: radii.pill,
-    backgroundColor: colors.navySecondary,
-    borderWidth: 2,
-    borderColor: colors.tealSoft,
-    ...shadows.tealGlow,
+  metaStack: {
+    alignItems: 'center',
+    gap: 4,
   },
   stateBadge: {
     flexDirection: 'row',
@@ -238,54 +251,29 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.tealDeep,
   },
+  stateDotActive: {
+    backgroundColor: colors.tealGlow,
+  },
   stateLabel: {
     color: colors.navyPrimary,
   },
   stateTitle: {
     color: colors.navyPrimary,
     textAlign: 'center',
-    width: '100%',
     paddingHorizontal: spacing.sm,
+  },
+  stateTitleCompact: {
+    fontSize: 28,
+    lineHeight: 34,
   },
   stateSubtitle: {
     color: colors.navyMuted,
     textAlign: 'center',
-    width: '100%',
     maxWidth: 320,
     paddingHorizontal: spacing.sm,
   },
-  transcriptCard: {
+  lowerStack: {
     width: '100%',
-  },
-  captureCard: {
-    width: '100%',
-  },
-  cardInner: {
-    padding: spacing.lg,
     gap: spacing.sm + 2,
-  },
-  cardKicker: {
-    color: colors.tealDeep,
-  },
-  quoteText: {
-    color: colors.navyPrimary,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    paddingTop: spacing.xs,
-  },
-  flexBtn: {
-    flex: 1,
-  },
-  input: {
-    minHeight: 72,
-    padding: spacing.md,
-    borderRadius: radii.chip,
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
-    borderWidth: 1,
-    borderColor: colors.glassSubtleBorder,
-    color: colors.navyPrimary,
-    textAlignVertical: 'top',
   },
 });

@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppShell } from '../../src/navigation/AppShell';
 import { appStore } from '../../src/store/appStore';
@@ -9,29 +10,43 @@ const INITIAL_METRICS = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-describe('Voice-to-Journal cross-experience integration', () => {
+const renderApp = () =>
+  render(
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
+        <AppShell />
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+
+describe('Voice-to-Journal cross-experience integration (Phases 2–4)', () => {
   beforeEach(() => {
     appStore.getState().resetStore();
   });
 
-  it('cycles orb state, pins a note from Voice mode, updates badge, and renders it in Journal', async () => {
-    const { getByTestId, getByText, queryByTestId } = await render(
-      <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
-        <AppShell />
-      </SafeAreaProvider>
-    );
+  it('cycles orb state, opens CaptureDrawer in Co-Pilot mode, captures AI & custom notes, and renders them in Journal', async () => {
+    const { getByTestId, getByText, queryByTestId } = await renderApp();
 
-    // US-01 / US-03: Boots in Voice mode (idle), tapping orb and cycle button advance states
+    // Boots in Voice mode (idle), Skia orb + state badge visible
     expect(getByTestId('voice-screen-shell')).toBeTruthy();
+    expect(getByTestId('globular-orb-skia-canvas')).toBeTruthy();
     expect(getByText('idle')).toBeTruthy();
 
+    // Tapping orb and cycle button advance states
     await fireEvent.press(getByTestId('living-orb-button'));
     expect(getByText('listening')).toBeTruthy();
 
     await fireEvent.press(getByTestId('cycle-voice-state-button'));
     expect(getByText('thinking')).toBeTruthy();
 
-    // US-04: Enter a draft thought and pin to Journal
+    // Direct state chip selects speaking & advances dialogue
+    await fireEvent.press(getByTestId('voice-state-chip-speaking'));
+    expect(getByText('speaking')).toBeTruthy();
+
+    // Open CaptureDrawer to Half-Open Co-Pilot mode and capture AI thought + custom note
+    await fireEvent.press(getByTestId('capture-drawer-collapsed-trigger'));
+    expect(getByTestId('voice-draft-input')).toBeTruthy();
+
     await fireEvent.changeText(
       getByTestId('voice-draft-input'),
       'Twilight porcelain glow with calm sea-glass reflections'
@@ -41,25 +56,31 @@ describe('Voice-to-Journal cross-experience integration', () => {
     expect(getByTestId('saved-toast-banner')).toBeTruthy();
     expect(getByTestId('journal-unread-badge')).toBeTruthy();
 
-    // US-05: Switch to Journal, verify card is rendered & unread badge clears
+    // Expand drawer and verify session scratch note is persisted with Pinned badge
+    await fireEvent.press(getByTestId('capture-drawer-expand-button'));
+    expect(
+      within(getByTestId('scratch-notes-list')).getByText(
+        'Twilight porcelain glow with calm sea-glass reflections'
+      )
+    ).toBeTruthy();
+
+    // Switch to Journal, verify card is rendered & unread badge clears
     await fireEvent.press(getByTestId('mode-tab-journal'));
     expect(getByTestId('journal-screen-shell')).toBeTruthy();
     expect(
-      getByText('Twilight porcelain glow with calm sea-glass reflections')
+      within(getByTestId('journal-screen-shell')).getByText(
+        'Twilight porcelain glow with calm sea-glass reflections'
+      )
     ).toBeTruthy();
     expect(queryByTestId('journal-unread-badge')).toBeNull();
 
-    // State preservation check: return to Voice and confirm 'thinking' persisted
+    // State preservation check: return to Voice and confirm 'speaking' persisted
     await fireEvent.press(getByTestId('mode-tab-voice'));
-    expect(getByText('thinking')).toBeTruthy();
+    expect(getByText('speaking')).toBeTruthy();
   });
 
   it('opens and closes the Phase 1 UI Kit preview screen', async () => {
-    const { getByTestId, queryByTestId } = await render(
-      <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
-        <AppShell />
-      </SafeAreaProvider>
-    );
+    const { getByTestId, queryByTestId } = await renderApp();
 
     await fireEvent.press(getByTestId('open-ui-kit-button'));
     expect(getByTestId('design-system-preview')).toBeTruthy();
@@ -69,19 +90,22 @@ describe('Voice-to-Journal cross-experience integration', () => {
     expect(getByTestId('voice-screen-shell')).toBeTruthy();
   });
 
-  it('renders ModeSwitcher and UI Kit button cleanly on 320px narrow viewports', async () => {
+  it('renders ModeSwitcher, GlobularOrb, and CaptureDrawer cleanly on 320px narrow viewports', async () => {
     const narrowMetrics = {
       frame: { x: 0, y: 0, width: 320, height: 568 },
       insets: { top: 20, left: 0, right: 0, bottom: 0 },
     };
 
     const { getByTestId } = await render(
-      <SafeAreaProvider initialMetrics={narrowMetrics}>
-        <AppShell />
-      </SafeAreaProvider>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider initialMetrics={narrowMetrics}>
+          <AppShell />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
     );
 
     expect(getByTestId('mode-switcher')).toBeTruthy();
     expect(getByTestId('open-ui-kit-button')).toBeTruthy();
+    expect(getByTestId('capture-drawer')).toBeTruthy();
   });
 });

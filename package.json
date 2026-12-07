@@ -39,7 +39,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "setup-skia-web": "setup-skia-web",
+    "postinstall": "setup-skia-web"
   },
   "private": true
 }
