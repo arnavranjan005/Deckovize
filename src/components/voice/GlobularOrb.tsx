@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
+import { GestureResponderEvent, Pressable, StyleSheet } from 'react-native';
 import Animated, {
   SharedValue,
   useAnimatedStyle,
@@ -145,11 +145,15 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
     return {
       opacity: drawerTransform.opacity,
       transform: [
-        { translateY: drawerTransform.translateY + levitateY.value },
+        { translateY: drawerTransform.translateY },
         { scale: drawerTransform.scale * pressScale.value },
       ],
     };
   });
+
+  const orbVisualAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: levitateY.value }],
+  }));
 
   const handlePressIn = () => {
     pressScale.value = withSpring(0.95, springs.tactile);
@@ -190,7 +194,10 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
         onPress={handlePress}
         style={styles.pressable}
       >
-        <View style={styles.canvasHolder} pointerEvents="none">
+        <Animated.View
+          style={[styles.canvasHolder, orbVisualAnimatedStyle]}
+          pointerEvents="none"
+        >
           <SkiaOrbSurface
             size={size}
             time={time}
@@ -208,7 +215,7 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
             tealColor={tealColor}
             haloColor={haloColor}
           />
-        </View>
+        </Animated.View>
       </Pressable>
     </Animated.View>
   );
