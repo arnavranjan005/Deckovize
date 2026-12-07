@@ -226,6 +226,13 @@ describe('appStore (Phase 2 Shared State)', () => {
     expect(repromoted?.id).toBe(promoted?.id);
     expect(store.getState().canvasItems).toHaveLength(initialCardCount + 1);
 
+    // Editing a promoted scratch note also syncs its linked canvas card content
+    store.getState().updateScratchNote(note!.id, 'Synced porcelain & indigo linen');
+    const syncedCard = store
+      .getState()
+      .canvasItems.find((item) => item.id === promoted?.id);
+    expect(syncedCard?.content).toBe('Synced porcelain & indigo linen');
+
     store.getState().removeScratchNote(note!.id);
     expect(store.getState().scratchNotes).toHaveLength(0);
   });

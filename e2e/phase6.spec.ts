@@ -42,7 +42,19 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
 
     await page.getByTestId('capture-drawer-collapsed-trigger').click();
     await expect(page.getByTestId('voice-draft-input')).toBeVisible();
-    await page.waitForTimeout(420);
+    let prevOrbY = -1;
+    await expect
+      .poll(
+        async () => {
+          const box = await page.getByTestId('living-orb-button').boundingBox();
+          if (!box) return false;
+          const settled = Math.abs(box.y - prevOrbY) < 0.5;
+          prevOrbY = box.y;
+          return settled;
+        },
+        { intervals: [120], timeout: 3000 }
+      )
+      .toBe(true);
 
     const orbDuringCoPilot = await page.getByTestId('living-orb-button').boundingBox();
     expect(orbDuringCoPilot).not.toBeNull();

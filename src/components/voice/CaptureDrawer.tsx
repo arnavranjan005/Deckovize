@@ -362,7 +362,7 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
             style={[
               styles.bodyWrap,
               detent === 'half' && {
-                maxHeight: Math.max(170, metrics.drawerHeight - metrics.halfY - 64),
+                maxHeight: Math.max(160, metrics.drawerHeight - metrics.halfY - 76),
               },
             ]}
           >
@@ -380,7 +380,10 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
                   testID="capture-ai-thought-chip"
                   accessibilityRole="button"
                   onPress={handleCaptureAiThought}
-                  style={styles.captureChip}
+                  style={[
+                    styles.captureChip,
+                    detent === 'half' && styles.captureChipHalf,
+                  ]}
                 >
                   <View style={styles.captureChipDot} />
                   <Text style={[typography.button, styles.captureChipText]}>
@@ -719,6 +722,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tealWash,
     borderWidth: 1,
     borderColor: 'rgba(43, 184, 196, 0.4)',
+  },
+  captureChipHalf: {
+    paddingVertical: 5,
   },
   captureChipDot: {
     width: 7,

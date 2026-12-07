@@ -231,11 +231,22 @@ export function createAppStore(): StoreApi<AppStore> {
       if (!trimmed) {
         return;
       }
-      set((state) => ({
-        scratchNotes: state.scratchNotes.map((note) =>
-          note.id === id ? { ...note, text: trimmed } : note
-        ),
-      }));
+      set((state) => {
+        const target = state.scratchNotes.find((note) => note.id === id);
+        if (!target) {
+          return state;
+        }
+        return {
+          scratchNotes: state.scratchNotes.map((note) =>
+            note.id === id ? { ...note, text: trimmed } : note
+          ),
+          canvasItems: target.pinnedItemId
+            ? state.canvasItems.map((item) =>
+                item.id === target.pinnedItemId ? { ...item, content: trimmed } : item
+              )
+            : state.canvasItems,
+        };
+      });
     },
 
     removeScratchNote: (id) => {
