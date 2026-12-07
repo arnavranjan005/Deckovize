@@ -23,10 +23,10 @@ npx expo export --platform web
 npx playwright test
 ```
 
-## CI Build & Release
+## CI Verification
 
 GitHub Actions ([.github/workflows/ci-release.yml](.github/workflows/ci-release.yml)) runs on pushes to `main` (and `workflow_dispatch`):
 1. TypeScript check & Jest unit/integration tests
 2. Expo Web bundle export + Playwright E2E user story verification (`e2e/phase0_1_2.spec.ts`)
-3. Android Release APK build (`./gradlew assembleRelease`)
-4. GitHub Release publication with the installable `.apk` and web bundle `.zip`
+
+*(Android APK build and GitHub Release jobs are currently commented out in [.github/workflows/ci-release.yml](.github/workflows/ci-release.yml); mobile testing uses **Expo Go**.)*
