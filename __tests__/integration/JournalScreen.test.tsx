@@ -107,6 +107,32 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     expect(queryByTestId(`journal-card-${created!.id}`)).toBeNull();
   });
 
+  it('preserves extended-board y positions when resizing cards in compact mode', async () => {
+    let deepId = '';
+    await act(async () => {
+      for (let i = 0; i < 14; i++) {
+        const card = appStore.getState().addCanvasCard({
+          type: 'text',
+          content: `Deep board note ${i}`,
+        });
+        if (i === 13 && card) {
+          deepId = card.id;
+        }
+      }
+    });
+
+    const deepBefore = appStore.getState().canvasItems.find((i) => i.id === deepId)!;
+    expect(deepBefore.y).toBeGreaterThan(1400);
+
+    const { getByTestId } = await renderJournal();
+    await fireEvent.press(getByTestId(`journal-card-body-${deepId}`));
+    await fireEvent.press(getByTestId(`journal-card-size-${deepId}`));
+
+    const deepAfter = appStore.getState().canvasItems.find((i) => i.id === deepId)!;
+    expect(deepAfter.width).toBe(300);
+    expect(deepAfter.y).toBe(deepBefore.y);
+  });
+
   it('adds curated moodboard image presets and handles device photo library + denied fallback', async () => {
     const { getByTestId, getByText } = await renderJournal();
 

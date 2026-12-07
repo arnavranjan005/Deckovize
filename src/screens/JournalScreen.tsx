@@ -289,6 +289,7 @@ export const JournalScreen: React.FC = () => {
                   item={item}
                   isExpanded={false}
                   boardZoom={boardScale}
+                  boardHeight={boardHeight}
                   isSelected={selectedCardId === item.id}
                   onSelect={setSelectedCardId}
                   onBringToFront={bringCanvasItemToFront}

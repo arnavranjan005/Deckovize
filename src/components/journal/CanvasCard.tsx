@@ -231,7 +231,11 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
     void triggerLightHaptic();
     const nextWidth = cycleCardWidth(item.width);
     const clamped = clampCardPosition(item.x, item.y, nextWidth, boardHeight);
-    onUpdateItem(item.id, { width: nextWidth, ...clamped });
+    onUpdateItem(item.id, {
+      width: nextWidth,
+      x: clamped.x,
+      ...(isExpanded ? { y: clamped.y } : {}),
+    });
   };
 
   const handleRemove = () => {
