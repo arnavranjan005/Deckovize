@@ -17,100 +17,13 @@ import {
   computeTidyPositions,
   estimateCardHeight,
 } from '../components/journal/canvasGeometry';
+import {
+  INITIAL_CANVAS_ITEMS,
+  INITIAL_CONVERSATION_TURNS,
+  SCRIPTED_DEMO_TURNS,
+} from '../data/seedContent';
 
 const VOICE_STATE_ORDER: VoiceState[] = ['idle', 'listening', 'thinking', 'speaking'];
-
-const SCRIPTED_DEMO_TURNS: Array<{ role: 'user' | 'assistant'; text: string }> = [
-  {
-    role: 'assistant',
-    text: 'Softening the room glow to translucent porcelain with a gentle sea-glass rim along the wall.',
-  },
-  {
-    role: 'assistant',
-    text: 'Would you like to pair tonight’s palette with a quiet ambient rain cadence and an editorial prompt?',
-  },
-  {
-    role: 'assistant',
-    text: 'Pinned that mood: pale alabaster light anchored in deep midnight navy and a quiet coastal glow.',
-  },
-];
-
-let demoTurnCursor = 0;
-
-const INITIAL_CONVERSATION_TURNS: ConversationTurn[] = [
-  {
-    id: 'turn-seed-1',
-    role: 'assistant',
-    text: 'Good evening. Shall we tune the room toward soft morning mist or warm architectural amber?',
-    createdAt: '2026-12-06T09:00:00.000Z',
-  },
-  {
-    id: 'turn-seed-2',
-    role: 'user',
-    text: 'Keep it calm and airy—like porcelain light with icy teal reflections.',
-    createdAt: '2026-12-06T09:00:18.000Z',
-  },
-  {
-    id: 'turn-seed-3',
-    role: 'assistant',
-    text: 'Pinned that mood: pale alabaster light anchored in deep midnight navy and a quiet coastal glow.',
-    createdAt: '2026-12-06T09:00:32.000Z',
-  },
-];
-
-const INITIAL_CANVAS_ITEMS: CanvasItem[] = [
-  {
-    id: 'card-seed-quote',
-    type: 'quote',
-    x: 24,
-    y: 28,
-    width: 240,
-    rotation: -1.2,
-    zIndex: 1,
-    tint: 'teal',
-    content: '“Let the living room breathe like morning light over still water.”',
-    sourceTurnId: 'turn-seed-3',
-    createdAt: '2026-12-06T09:01:00.000Z',
-  },
-  {
-    id: 'card-seed-moodboard',
-    type: 'image',
-    x: 292,
-    y: 32,
-    width: 244,
-    rotation: 1.4,
-    zIndex: 4,
-    tint: 'porcelain',
-    presetId: 'alabaster-arch',
-    content: 'Alabaster Archway',
-    caption: 'Sunlit plaster & sea-glass rim through arched threshold',
-    createdAt: '2026-12-06T09:14:00.000Z',
-  },
-  {
-    id: 'card-seed-note',
-    type: 'text',
-    x: 28,
-    y: 256,
-    width: 230,
-    rotation: 1.1,
-    zIndex: 2,
-    tint: 'porcelain',
-    content: 'Pair linen textures with matte navy ceramics and frosted glass.',
-    createdAt: '2026-12-06T09:05:00.000Z',
-  },
-  {
-    id: 'card-seed-reflection',
-    type: 'text',
-    x: 296,
-    y: 292,
-    width: 236,
-    rotation: -0.8,
-    zIndex: 3,
-    tint: 'navy',
-    content: 'Evening cadence: lower brightness 20%, shift ambient halo toward sea-glass teal.',
-    createdAt: '2026-12-06T09:10:00.000Z',
-  },
-];
 
 let idSequence = 100;
 function nextId(prefix: string): string {
@@ -220,6 +133,8 @@ function computeNextCardPlacement(
 }
 
 export function createAppStore(): StoreApi<AppStore> {
+  let demoTurnCursor = 0;
+
   return createStore<AppStore>((set, get) => ({
     ...getInitialState(),
 
@@ -500,6 +415,7 @@ export function createAppStore(): StoreApi<AppStore> {
     },
 
     resetStore: () => {
+      demoTurnCursor = 0;
       set(getInitialState());
     },
   }));

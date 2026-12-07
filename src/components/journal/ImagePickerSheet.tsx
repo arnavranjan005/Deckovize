@@ -41,7 +41,6 @@ export const ImagePickerSheet: React.FC<ImagePickerSheetProps> = ({
   }
 
   const handlePickFromDevice = async () => {
-    void triggerLightHaptic();
     setStatusMessage(null);
     const result = await pickMoodboardImage();
     if (result.status === 'picked') {

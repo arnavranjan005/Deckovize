@@ -30,6 +30,7 @@ import { DottedCanvasGrid } from '../components/journal/DottedCanvasGrid';
 import { JournalActionBar } from '../components/journal/JournalActionBar';
 import { ImagePickerSheet } from '../components/journal/ImagePickerSheet';
 import { MoodboardPreset } from '../components/journal/moodboardPresets';
+import { formatJournalDateLabel } from '../data/seedContent';
 import {
   CANVAS_BOARD_WIDTH,
   CANVAS_DEFAULT_ZOOM,
@@ -87,7 +88,6 @@ export const JournalScreen: React.FC = () => {
   }, [boardScale, boardTranslateX, boardTranslateY, syncZoomPercent]);
 
   const handleToggleMode = useCallback(() => {
-    void triggerLightHaptic();
     const next = toggleJournalMode();
     if (next === 'expanded') {
       resetBoardTransform();
@@ -214,7 +214,6 @@ export const JournalScreen: React.FC = () => {
     const trimmed = noteDraft.trim();
     if (!trimmed) return;
     Keyboard.dismiss();
-    void triggerLightHaptic();
     const created = addCanvasCard({
       type: 'text',
       tint: noteTint,
@@ -253,11 +252,20 @@ export const JournalScreen: React.FC = () => {
     }
   };
 
-  const handleTidyLayout = () => {
-    void triggerLightHaptic();
+  const handleTidyLayout = useCallback(() => {
     tidyCanvasItems(24);
     resetBoardTransform();
-  };
+  }, [tidyCanvasItems, resetBoardTransform]);
+
+  const handleOpenNoteComposer = useCallback(() => {
+    setShowNoteComposer(true);
+  }, []);
+
+  const handleOpenImagePicker = useCallback(() => {
+    setShowImagePicker(true);
+  }, []);
+
+  const journalDateLabel = useMemo(() => formatJournalDateLabel(), []);
 
   const handleFocusEditedCard = useCallback(
     (item: CanvasItem) => {
@@ -304,8 +312,8 @@ export const JournalScreen: React.FC = () => {
               showsVerticalScrollIndicator={false}
             >
             <View style={styles.header}>
-              <Text style={[typography.editorialDate, styles.dateLabel]}>
-                Sunday Reflection · Living Board
+              <Text testID="journal-date-label" style={[typography.editorialDate, styles.dateLabel]}>
+                {journalDateLabel}
               </Text>
               <Text style={[typography.editorialTitle, styles.title]}>
                 Multimodal Journal
@@ -552,14 +560,8 @@ export const JournalScreen: React.FC = () => {
 
       <JournalActionBar
         journalMode={journalMode}
-        onAddNote={() => {
-          void triggerLightHaptic();
-          setShowNoteComposer(true);
-        }}
-        onAddImage={() => {
-          void triggerLightHaptic();
-          setShowImagePicker(true);
-        }}
+        onAddNote={handleOpenNoteComposer}
+        onAddImage={handleOpenImagePicker}
         onToggleMode={handleToggleMode}
         onTidyLayout={handleTidyLayout}
       />
@@ -574,7 +576,7 @@ const styles = StyleSheet.create({
   compactContainer: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: 96,
+    paddingBottom: 108,
     gap: spacing.md,
   },
   header: {
@@ -596,7 +598,7 @@ const styles = StyleSheet.create({
   expandedStage: {
     flex: 1,
     paddingHorizontal: spacing.sm,
-    paddingBottom: 78,
+    paddingBottom: 88,
     gap: spacing.xs,
   },
   hudPill: {

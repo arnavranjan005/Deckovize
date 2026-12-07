@@ -139,14 +139,14 @@
 
 **Objectives:** Elevate the prototype from "working features" to "delightful product craft."
 
-- [ ] **Cohesive Seed Data (`src/data/seedContent.ts`):**
+- [x] **Cohesive Seed Data (`src/data/seedContent.ts`):**
   - Pre-populate the Journal with 4–5 tasteful cards (e.g., an editorial quote, 2 warm architectural/art moodboard images, a morning reflection) so the board feels inspiring on first launch.
   - Script a realistic, warm 3-turn Deckoviz-inspired voice conversation (e.g., planning the mood/atmosphere of a room or capturing a creative idea).
-- [ ] **Cross-Component Polish:**
+- [x] **Cross-Component Polish:**
   - Sync `Haptics.impactAsync(Light)` on drawer snaps, card pickup, orb press, and mode toggle.
   - Fine-tune spring configs (`damping`, `stiffness`, `mass`) so nothing feels overly bouncy or sluggish.
   - Eliminate any visual clipping, safe-area overlap, or Android/iOS shadow artifacts.
-- [ ] **Performance Check:** Verify JS/UI frame rates stay smooth during simultaneous orb animation + drawer drag + canvas pan/zoom.
+- [x] **Performance Check:** Verify JS/UI frame rates stay smooth during simultaneous orb animation + drawer drag + canvas pan/zoom.
 
 **Exit Criteria:** Zero rough edges; every tap, drag, and state change feels intentional and cohesive.
 

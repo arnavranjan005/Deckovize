@@ -164,4 +164,21 @@ describe('appStore (Phase 2 Shared State)', () => {
       expect(xOverlap && yOverlap).toBe(false);
     }
   });
+
+  it('seeds 5 curated cards on launch and resets demoTurnCursor cleanly in resetStore', () => {
+    const store = createAppStore();
+    expect(store.getState().canvasItems).toHaveLength(5);
+    expect(store.getState().conversationTurns).toHaveLength(3);
+
+    const firstAdvance = store.getState().advanceConversationTurn();
+    const secondAdvance = store.getState().advanceConversationTurn();
+    expect(firstAdvance.text).not.toBe(secondAdvance.text);
+
+    store.getState().resetStore();
+    expect(store.getState().canvasItems).toHaveLength(5);
+    expect(store.getState().conversationTurns).toHaveLength(3);
+
+    const afterResetFirst = store.getState().advanceConversationTurn();
+    expect(afterResetFirst.text).toBe(firstAdvance.text);
+  });
 });

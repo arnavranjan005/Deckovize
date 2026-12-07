@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keyboard } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -27,15 +28,20 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     appStore.getState().resetStore();
   });
 
-  it('renders Compact Daily Pad mode with seeded quote, text, and moodboard image cards', async () => {
+  it('renders Compact Daily Pad mode with 5 seeded cards including 2 moodboard images and dynamic date label', async () => {
     const { getByTestId, getByText } = await renderJournal();
 
     expect(getByTestId('journal-screen-shell')).toBeTruthy();
     expect(getByTestId('journal-compact-view')).toBeTruthy();
+    expect(getByTestId('journal-date-label').props.children).toMatch(
+      /Reflection · Living Board$/
+    );
     expect(getByText('Multimodal Journal')).toBeTruthy();
     expect(getByTestId('journal-card-card-seed-quote')).toBeTruthy();
     expect(getByTestId('journal-card-card-seed-moodboard')).toBeTruthy();
     expect(getByTestId('journal-card-image-card-seed-moodboard')).toBeTruthy();
+    expect(getByTestId('journal-card-card-seed-moodboard-horizon')).toBeTruthy();
+    expect(getByTestId('journal-card-image-card-seed-moodboard-horizon')).toBeTruthy();
     expect(within(getByTestId('journal-card-card-seed-quote')).getByText('Voice Insight')).toBeTruthy();
   });
 
@@ -182,5 +188,23 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     await waitFor(() => {
       expect(getByText('Studio plaster sample')).toBeTruthy();
     });
+  });
+
+  it('triggers exactly one light haptic tick per JournalActionBar button press (no double haptics)', async () => {
+    const { getByTestId } = await renderJournal();
+    (Haptics.impactAsync as jest.Mock).mockClear();
+
+    await fireEvent.press(getByTestId('journal-toggle-mode-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(getByTestId('journal-tidy-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+
+    await fireEvent.press(getByTestId('journal-add-note-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(3);
+
+    await fireEvent.press(getByTestId('journal-note-composer-cancel'));
+    await fireEvent.press(getByTestId('journal-add-image-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(4);
   });
 });

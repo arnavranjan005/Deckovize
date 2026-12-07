@@ -61,7 +61,7 @@ export interface CanvasCardProps {
   onRemoveItem: (id: string) => void;
 }
 
-export const CanvasCard: React.FC<CanvasCardProps> = ({
+export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   item,
   isExpanded,
   boardZoom,
@@ -442,7 +442,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
       </Animated.View>
     </GestureDetector>
   );
-};
+});
 
 const styles = StyleSheet.create({
   compactWrapper: {

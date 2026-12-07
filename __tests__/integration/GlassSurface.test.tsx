@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { GlassSurface } from '../../src/components/ui/GlassSurface';
 
@@ -11,7 +11,7 @@ describe('GlassSurface integration', () => {
   });
 
   it.each(['default', 'elevated', 'navyTint', 'tealWash'] as const)(
-    'renders %s variant cleanly on iOS',
+    'renders %s variant cleanly on iOS without clipping outer shadows',
     async (variant) => {
       Platform.OS = 'ios';
       const { getByText, getByTestId } = await render(
@@ -19,7 +19,13 @@ describe('GlassSurface integration', () => {
           <Text>Deckoviz Glass</Text>
         </GlassSurface>
       );
-      expect(getByTestId(`glass-${variant}`)).toBeTruthy();
+      const outer = getByTestId(`glass-${variant}`);
+      const clipLayer = getByTestId(`glass-${variant}-clip`);
+      const outerStyle = StyleSheet.flatten(outer.props.style);
+      const clipStyle = StyleSheet.flatten(clipLayer.props.style);
+
+      expect(outerStyle.overflow).not.toBe('hidden');
+      expect(clipStyle.overflow).toBe('hidden');
       expect(getByText('Deckoviz Glass')).toBeTruthy();
     }
   );
