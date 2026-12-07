@@ -61,8 +61,13 @@ export interface AppActions {
   setVoiceState: (state: VoiceState) => void;
   cycleVoiceState: () => VoiceState;
   addConversationTurn: (role: 'user' | 'assistant', text: string) => ConversationTurn | null;
-  addScratchNote: (text: string) => ScratchNote | null;
+  advanceConversationTurn: () => ConversationTurn;
+  addScratchNote: (text: string, pinnedItemId?: string) => ScratchNote | null;
   saveSnippetToJournal: (text: string, options?: SaveSnippetOptions) => CanvasItem | null;
+  pinNoteToJournal: (
+    text: string,
+    options?: SaveSnippetOptions
+  ) => { note: ScratchNote; item: CanvasItem } | null;
   updateCanvasItem: (id: string, patch: Partial<CanvasItem>) => void;
   bringCanvasItemToFront: (id: string) => void;
   clearJournalBadge: () => void;

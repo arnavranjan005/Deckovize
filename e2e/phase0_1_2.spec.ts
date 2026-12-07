@@ -41,8 +41,9 @@ test.describe('Deckoviz Phases 0, 1 & 2 User Stories', () => {
     await page.getByTestId('cycle-voice-state-button').click();
     await expect(page.getByTestId('voice-state-badge')).toContainText(/thinking/i);
 
-    // US-04: Capture custom thought in Voice mode and pin to Journal
+    // US-04: Open Capture drawer, capture custom thought in Voice mode and pin to Journal
     const noteText = 'Icy teal reflections over warm alabaster plaster';
+    await page.getByTestId('capture-drawer-collapsed-trigger').click();
     await page.getByTestId('voice-draft-input').fill(noteText);
     await page.getByTestId('pin-to-journal-button').click();
 
@@ -52,7 +53,9 @@ test.describe('Deckoviz Phases 0, 1 & 2 User Stories', () => {
     // US-05: Switch to Journal, verify card appears and badge clears, then return preserving voiceState
     await page.getByTestId('mode-tab-journal').click();
     await expect(page.getByTestId('journal-screen-shell')).toBeVisible();
-    await expect(page.getByText(noteText)).toBeVisible();
+    await expect(
+      page.getByTestId('journal-screen-shell').getByText(noteText)
+    ).toBeVisible();
     await expect(page.getByTestId('journal-unread-badge')).toHaveCount(0);
 
     await page.getByTestId('mode-tab-voice').click();

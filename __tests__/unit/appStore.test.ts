@@ -43,6 +43,24 @@ describe('appStore (Phase 2 Shared State)', () => {
     expect(store.getState().unreadJournalCount).toBe(0);
   });
 
+  it('atomically pins a scratch note to the journal with pinnedItemId and advances demo turns', () => {
+    const store = createAppStore();
+    const beforeTurns = store.getState().conversationTurns.length;
+    const turn = store.getState().advanceConversationTurn();
+    expect(turn.role).toBe('assistant');
+    expect(store.getState().conversationTurns).toHaveLength(beforeTurns + 1);
+
+    const pinned = store.getState().pinNoteToJournal('Captured evening light note', {
+      type: 'text',
+      tint: 'porcelain',
+    });
+    expect(pinned).not.toBeNull();
+    expect(pinned?.note.pinnedItemId).toBe(pinned?.item.id);
+    expect(store.getState().scratchNotes[0].id).toBe(pinned?.note.id);
+    expect(store.getState().canvasItems[0].id).toBe(pinned?.item.id);
+    expect(store.getState().unreadJournalCount).toBe(1);
+  });
+
   it('brings a canvas item strictly to front and resets cleanly', () => {
     const store = createAppStore();
     const target = store.getState().canvasItems[0];

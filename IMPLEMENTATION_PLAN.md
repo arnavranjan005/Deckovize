@@ -79,17 +79,17 @@
 
 **Objectives:** Build the signature living visual centerpiece that responds organically to the conversation.
 
-- [ ] **Skia Globular Orb (`src/components/voice/GlobularOrb.tsx`):**
+- [x] **Skia Globular Orb (`src/components/voice/GlobularOrb.tsx`):**
   - Build a custom Skia canvas using either:
     - A **GLSL RuntimeEffect shader** (organic simplex/FBM noise displacement on a sphere/metaball with navy-to-icy-teal subsurface gradients and soft outer halo), **or**
     - Multi-layered blurred **Skia Path/Circle metaballs** orbiting and morphing seamlessly with sinusoidal harmonic waves.
   - Drive animation via Reanimated `useSharedValue` clock + state multipliers (no JS-thread `setInterval` jank).
-- [ ] **Distinct State Choreography:**
+- [x] **Distinct State Choreography:**
   - **Idle:** Gentle, slow breathing expansion + subtle inner drift ("waiting calmly").
   - **Listening:** Tighter, attentive rhythmic wobble + outward halo pulse responding to simulated/live mic amplitude (`amplitude` shared value).
   - **Thinking:** Swirling, denser internal eddies + subtle vertical levitation and icy-teal shimmer.
   - **Speaking:** Fluid, expressive multi-lobe morphing synced to speech cadence + warm radial glow.
-- [ ] **Interactive Touch & Controls:**
+- [x] **Interactive Touch & Controls:**
   - Touching/pressing the orb triggers gentle ripple deformation + haptic feedback and cycles/toggles conversation states (essential for cleanly demonstrating all 4 states in the video!).
   - Minimal, floating glassmorphic caption/transcript pill beneath the orb showing current AI response with smooth word/line fade-in.
   - Subtle state-switcher or mic control pill at the bottom (plus an optional hidden/clean demo tap shortcut so recording every state is effortless).
@@ -102,12 +102,12 @@
 
 **Objectives:** Let users jot thoughts or save insights from the voice conversation without interrupting the AI flow.
 
-- [ ] **Gesture-Driven Drawer (`src/components/voice/CaptureDrawer.tsx`):**
+- [x] **Gesture-Driven Drawer (`src/components/voice/CaptureDrawer.tsx`):**
   - Built with `Gesture.Pan()` + Reanimated `withSpring` across 3 crisp detents:
     1. **Collapsed Tab:** Sleek floating glass pill/handle peeking from the bottom (`"Jot a thought..."` + quick-save chip).
     2. **Half-Open (Active Co-Pilot Mode):** Orb smoothly scales down and shifts upward (`useAnimatedStyle` linked to drawer progress `0 → 1`) so the user sees both the living orb and their notepad simultaneously!
     3. **Expanded:** Full writing space with saved conversation snippets.
-- [ ] **Capture Features:**
+- [x] **Capture Features:**
   - Keyboard-avoiding glass text input for jotting notes mid-conversation.
   - One-tap **"Capture last AI thought"** chip that pulls the current AI line into the note pad with a satisfying spring pop.
   - **"Pin to Journal"** button that sends the note/snippet to the Phase 5 canvas and shows a subtle confirmation toast/pill.
