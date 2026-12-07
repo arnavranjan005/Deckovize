@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   LayoutChangeEvent,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -11,19 +13,21 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
-import { colors, radii, spacing } from '../theme/tokens';
-import { typography } from '../theme/typography';
+import { colors, radii, shadows, spacing } from '../theme/tokens';
+import { fontFamilies, typography } from '../theme/typography';
 import { useAppStore } from '../store/appStore';
-import { VoiceState } from '../types/app';
+import { ConversationExchange, VoiceState } from '../types/app';
 import { GlobularOrb } from '../components/voice/GlobularOrb';
 import { TranscriptPill } from '../components/voice/TranscriptPill';
 import { VoiceControlsBar } from '../components/voice/VoiceControlsBar';
 import { CaptureDrawer } from '../components/voice/CaptureDrawer';
+import { GlassSurface } from '../components/ui/GlassSurface';
+import { triggerLightHaptic } from '../utils/haptics';
 
 const VOICE_STATE_COPY: Record<VoiceState, { title: string; subtitle: string }> = {
   idle: {
     title: 'Calm & Ready',
-    subtitle: 'Tap the living orb or pull up Capture to jot a thought.',
+    subtitle: 'Tap to talk with Vizzy or pull up Capture to jot a thought.',
   },
   listening: {
     title: 'Listening Attentively',
@@ -50,7 +54,14 @@ export const VoiceScreenShell: React.FC = () => {
   const scratchNotes = useAppStore((s) => s.scratchNotes);
   const setVoiceState = useAppStore((s) => s.setVoiceState);
   const cycleVoiceState = useAppStore((s) => s.cycleVoiceState);
+  const addConversationTurn = useAppStore((s) => s.addConversationTurn);
   const advanceConversationTurn = useAppStore((s) => s.advanceConversationTurn);
+  const consumeNextExchange = useAppStore((s) => s.consumeNextExchange);
+  const addScratchNote = useAppStore((s) => s.addScratchNote);
+  const updateScratchNote = useAppStore((s) => s.updateScratchNote);
+  const removeScratchNote = useAppStore((s) => s.removeScratchNote);
+  const promoteScratchNoteToJournal = useAppStore((s) => s.promoteScratchNoteToJournal);
+  const saveSnippetToJournal = useAppStore((s) => s.saveSnippetToJournal);
   const pinNoteToJournal = useAppStore((s) => s.pinNoteToJournal);
 
   const isVoiceActive = activeTab === 'voice' && !showDesignKitPreview;
@@ -59,30 +70,112 @@ export const VoiceScreenShell: React.FC = () => {
     Math.max(480, windowDims.height - 110)
   );
   const [isDemoAutoPlaying, setIsDemoAutoPlaying] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   const drawerProgress = useSharedValue(0);
+  const talkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingExchangeRef = useRef<ConversationExchange | null>(null);
+
+  const clearTalkTimers = useCallback(() => {
+    if (talkTimerRef.current) {
+      clearTimeout(talkTimerRef.current);
+      talkTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isVoiceActive) {
+      clearTalkTimers();
+      pendingExchangeRef.current = null;
+      setShowHistory(false);
+    }
+  }, [isVoiceActive, clearTalkTimers]);
+
+  useEffect(() => {
+    return () => {
+      clearTalkTimers();
+    };
+  }, [clearTalkTimers]);
 
   const latestAssistantTurn =
     [...conversationTurns].reverse().find((t) => t.role === 'assistant') ??
     conversationTurns[0];
 
+  const latestUserTurn = [...conversationTurns]
+    .reverse()
+    .find((t) => t.role === 'user');
+
+  const triggerThinkingToSpeaking = useCallback(() => {
+    const exchange = pendingExchangeRef.current ?? consumeNextExchange();
+    pendingExchangeRef.current = null;
+    addConversationTurn('user', exchange.userText);
+    setVoiceState('thinking');
+
+    talkTimerRef.current = setTimeout(() => {
+      addConversationTurn('assistant', exchange.assistantText);
+      setVoiceState('speaking');
+      talkTimerRef.current = setTimeout(() => {
+        setVoiceState('idle');
+        talkTimerRef.current = null;
+      }, 3200);
+    }, 1100);
+  }, [consumeNextExchange, addConversationTurn, setVoiceState]);
+
+  const handleTalkPress = useCallback(() => {
+    clearTalkTimers();
+    setIsDemoAutoPlaying(false);
+
+    if (voiceState === 'idle') {
+      pendingExchangeRef.current = consumeNextExchange();
+      setVoiceState('listening');
+      talkTimerRef.current = setTimeout(() => {
+        triggerThinkingToSpeaking();
+      }, 1500);
+      return;
+    }
+
+    if (voiceState === 'listening') {
+      triggerThinkingToSpeaking();
+      return;
+    }
+
+    pendingExchangeRef.current = null;
+    setVoiceState('idle');
+  }, [
+    clearTalkTimers,
+    voiceState,
+    consumeNextExchange,
+    setVoiceState,
+    triggerThinkingToSpeaking,
+  ]);
+
   const handleCycleState = useCallback(() => {
+    clearTalkTimers();
+    pendingExchangeRef.current = null;
     const next = cycleVoiceState();
     if (next === 'speaking') {
       advanceConversationTurn();
     }
-  }, [cycleVoiceState, advanceConversationTurn]);
+  }, [clearTalkTimers, cycleVoiceState, advanceConversationTurn]);
 
   const handleSelectState = useCallback(
     (next: VoiceState) => {
+      clearTalkTimers();
+      pendingExchangeRef.current = null;
       const prevState = voiceState;
       setVoiceState(next);
       if (next === 'speaking' && prevState !== 'speaking') {
         advanceConversationTurn();
       }
     },
-    [voiceState, setVoiceState, advanceConversationTurn]
+    [clearTalkTimers, voiceState, setVoiceState, advanceConversationTurn]
   );
+
+  const handleToggleDemoAutoPlay = useCallback(() => {
+    clearTalkTimers();
+    pendingExchangeRef.current = null;
+    setIsDemoAutoPlaying((v) => !v);
+  }, [clearTalkTimers]);
 
   useEffect(() => {
     if (!isDemoAutoPlaying || !isVoiceActive) return;
@@ -111,6 +204,20 @@ export const VoiceScreenShell: React.FC = () => {
       });
     },
     [pinNoteToJournal, latestAssistantTurn]
+  );
+
+  const handleSaveScratchNote = useCallback(
+    (text: string) => {
+      addScratchNote(text);
+    },
+    [addScratchNote]
+  );
+
+  const handlePromoteScratchNote = useCallback(
+    (id: string) => {
+      promoteScratchNoteToJournal(id);
+    },
+    [promoteScratchNoteToJournal]
   );
 
   const handleStageLayout = (event: LayoutChangeEvent) => {
@@ -193,17 +300,21 @@ export const VoiceScreenShell: React.FC = () => {
         <View style={styles.lowerStack}>
           <TranscriptPill
             text={latestAssistantTurn?.text ?? ''}
+            userText={latestUserTurn?.text}
+            turnCount={conversationTurns.length}
             voiceState={voiceState}
             drawerProgress={drawerProgress}
+            onOpenHistory={() => setShowHistory(true)}
           />
 
           <Animated.View style={controlsAnimatedStyle}>
             <VoiceControlsBar
               voiceState={voiceState}
               isDemoAutoPlaying={isDemoAutoPlaying}
+              onTalkPress={handleTalkPress}
               onSelectState={handleSelectState}
               onCycleState={handleCycleState}
-              onToggleDemoAutoPlay={() => setIsDemoAutoPlaying((v) => !v)}
+              onToggleDemoAutoPlay={handleToggleDemoAutoPlay}
             />
           </Animated.View>
         </View>
@@ -215,9 +326,102 @@ export const VoiceScreenShell: React.FC = () => {
         drawerProgress={drawerProgress}
         latestAiText={latestAssistantTurn?.text ?? ''}
         latestAiTurnId={latestAssistantTurn?.id}
+        conversationTurns={conversationTurns}
         scratchNotes={scratchNotes}
         onPinNote={handlePinNote}
+        onSaveScratchNote={handleSaveScratchNote}
+        onUpdateScratchNote={updateScratchNote}
+        onRemoveScratchNote={removeScratchNote}
+        onPromoteScratchNote={handlePromoteScratchNote}
       />
+
+      {showHistory ? (
+        <View testID="transcript-history-sheet" style={styles.historyBackdrop}>
+          <Pressable
+            accessibilityLabel="Close conversation history"
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowHistory(false)}
+          />
+          <GlassSurface
+            variant="elevated"
+            borderRadius={radii.sheet}
+            style={[styles.historySheet, shadows.floating]}
+            contentStyle={styles.historySheetInner}
+          >
+            <View style={styles.historyHeader}>
+              <View>
+                <Text style={[typography.label, styles.historyKicker]}>
+                  Conversation Thread
+                </Text>
+                <Text style={[typography.heading, styles.historyTitle]}>
+                  Voice History ({conversationTurns.length})
+                </Text>
+              </View>
+              <Pressable
+                testID="transcript-history-close"
+                accessibilityRole="button"
+                onPress={() => setShowHistory(false)}
+                style={styles.historyCloseBtn}
+              >
+                <Text style={[typography.caption, styles.historyCloseText]}>
+                  Close
+                </Text>
+              </Pressable>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.historyList}
+            >
+              {conversationTurns.map((turn) => (
+                <View
+                  key={turn.id}
+                  testID={`history-turn-${turn.id}`}
+                  style={[
+                    styles.historyRow,
+                    turn.role === 'assistant'
+                      ? styles.historyRowAi
+                      : styles.historyRowUser,
+                  ]}
+                >
+                  <View style={styles.historyRowHeader}>
+                    <Text style={[typography.label, styles.historyRole]}>
+                      {turn.role === 'assistant' ? 'Vizzy' : 'You'}
+                    </Text>
+                    <Pressable
+                      testID={`history-pin-turn-${turn.id}`}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        void triggerLightHaptic();
+                        saveSnippetToJournal(turn.text, {
+                          type: turn.role === 'assistant' ? 'quote' : 'text',
+                          tint: turn.role === 'assistant' ? 'teal' : 'porcelain',
+                          sourceTurnId: turn.id,
+                        });
+                      }}
+                      style={styles.historyPinChip}
+                    >
+                      <Text style={[typography.caption, styles.historyPinText]}>
+                        Pin
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <Text
+                    style={[
+                      turn.role === 'assistant'
+                        ? typography.editorialQuote
+                        : typography.body,
+                      styles.historyTurnText,
+                    ]}
+                  >
+                    {turn.text}
+                  </Text>
+                </View>
+              ))}
+            </ScrollView>
+          </GlassSurface>
+        </View>
+      ) : null}
     </View>
   );
 };
@@ -294,5 +498,93 @@ const styles = StyleSheet.create({
   lowerStack: {
     width: '100%',
     gap: spacing.sm + 2,
+  },
+  historyBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(12, 31, 63, 0.22)',
+    justifyContent: 'flex-end',
+    padding: spacing.md,
+    zIndex: 60,
+  },
+  historySheet: {
+    width: '100%',
+    maxHeight: '78%',
+  },
+  historySheetInner: {
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  historyKicker: {
+    color: colors.tealDeep,
+    fontSize: 10,
+  },
+  historyTitle: {
+    color: colors.navyPrimary,
+  },
+  historyCloseBtn: {
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.navySubtle,
+  },
+  historyCloseText: {
+    color: colors.navyPrimary,
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 12,
+  },
+  historyList: {
+    gap: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
+  historyRow: {
+    padding: spacing.md,
+    borderRadius: radii.chip,
+    borderWidth: 1,
+    gap: spacing.xs,
+  },
+  historyRowAi: {
+    backgroundColor: colors.tealWash,
+    borderColor: 'rgba(43, 184, 196, 0.35)',
+  },
+  historyRowUser: {
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    borderColor: colors.glassSubtleBorder,
+  },
+  historyRowHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  historyRole: {
+    color: colors.tealDeep,
+    fontSize: 10,
+  },
+  historyPinChip: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    borderWidth: 1,
+    borderColor: colors.glassSubtleBorder,
+  },
+  historyPinText: {
+    color: colors.navyPrimary,
+    fontSize: 11,
+    fontFamily: fontFamilies.sansSemiBold,
+  },
+  historyTurnText: {
+    color: colors.navyPrimary,
+    fontSize: 15,
+    lineHeight: 21,
   },
 });

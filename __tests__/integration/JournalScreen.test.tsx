@@ -73,6 +73,32 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     expect(getByTestId('journal-compact-view')).toBeTruthy();
   });
 
+  it('tracks transition busy state during Expand and settles cleanly', async () => {
+    jest.useFakeTimers();
+    try {
+      const { getByTestId } = await renderJournal();
+      expect(getByTestId('journal-screen-shell').props.accessibilityState).toEqual({
+        busy: false,
+      });
+
+      await fireEvent.press(getByTestId('journal-toggle-mode-button'));
+      expect(getByTestId('journal-expanded-view')).toBeTruthy();
+      expect(getByTestId('journal-screen-shell').props.accessibilityState).toEqual({
+        busy: true,
+      });
+
+      await act(async () => {
+        jest.advanceTimersByTime(450);
+      });
+
+      expect(getByTestId('journal-screen-shell').props.accessibilityState).toEqual({
+        busy: false,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('supports creating, inline editing, styling (tint/size), and removing a note card', async () => {
     const { getByTestId, getByText, queryByTestId } = await renderJournal();
 

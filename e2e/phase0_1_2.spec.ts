@@ -36,6 +36,7 @@ test.describe('Deckoviz Phases 0, 1 & 2 User Stories', () => {
 
     // US-03: Voice state cycling (idle -> listening -> thinking -> speaking)
     await expect(page.getByTestId('voice-state-badge')).toContainText(/idle/i);
+    await page.getByTestId('voice-states-toggle').click();
     await page.getByTestId('cycle-voice-state-button').click();
     await expect(page.getByTestId('voice-state-badge')).toContainText(/listening/i);
     await page.getByTestId('cycle-voice-state-button').click();

@@ -18,6 +18,7 @@ import {
   estimateCardHeight,
 } from '../components/journal/canvasGeometry';
 import {
+  CONVERSATION_EXCHANGES,
   INITIAL_CANVAS_ITEMS,
   INITIAL_CONVERSATION_TURNS,
   SCRIPTED_DEMO_TURNS,
@@ -134,6 +135,7 @@ function computeNextCardPlacement(
 
 export function createAppStore(): StoreApi<AppStore> {
   let demoTurnCursor = 0;
+  let exchangeCursor = 0;
 
   return createStore<AppStore>((set, get) => ({
     ...getInitialState(),
@@ -200,6 +202,13 @@ export function createAppStore(): StoreApi<AppStore> {
       return turn;
     },
 
+    consumeNextExchange: () => {
+      const exchange =
+        CONVERSATION_EXCHANGES[exchangeCursor % CONVERSATION_EXCHANGES.length];
+      exchangeCursor += 1;
+      return exchange;
+    },
+
     addScratchNote: (text, pinnedItemId) => {
       const trimmed = text.trim();
       if (!trimmed) {
@@ -215,6 +224,51 @@ export function createAppStore(): StoreApi<AppStore> {
         scratchNotes: [note, ...state.scratchNotes],
       }));
       return note;
+    },
+
+    updateScratchNote: (id, text) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return;
+      }
+      set((state) => ({
+        scratchNotes: state.scratchNotes.map((note) =>
+          note.id === id ? { ...note, text: trimmed } : note
+        ),
+      }));
+    },
+
+    removeScratchNote: (id) => {
+      set((state) => ({
+        scratchNotes: state.scratchNotes.filter((note) => note.id !== id),
+      }));
+    },
+
+    promoteScratchNoteToJournal: (id, options) => {
+      const note = get().scratchNotes.find((n) => n.id === id);
+      if (!note) {
+        return null;
+      }
+      if (note.pinnedItemId) {
+        const existing = get().canvasItems.find((c) => c.id === note.pinnedItemId);
+        if (existing) {
+          return existing;
+        }
+      }
+      const item = get().saveSnippetToJournal(note.text, {
+        type: options?.type ?? 'text',
+        tint: options?.tint ?? 'porcelain',
+        sourceTurnId: options?.sourceTurnId,
+      });
+      if (!item) {
+        return null;
+      }
+      set((state) => ({
+        scratchNotes: state.scratchNotes.map((n) =>
+          n.id === id ? { ...n, pinnedItemId: item.id } : n
+        ),
+      }));
+      return item;
     },
 
     saveSnippetToJournal: (text: string, options?: SaveSnippetOptions) => {
@@ -416,6 +470,7 @@ export function createAppStore(): StoreApi<AppStore> {
 
     resetStore: () => {
       demoTurnCursor = 0;
+      exchangeCursor = 0;
       set(getInitialState());
     },
   }));

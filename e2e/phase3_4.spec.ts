@@ -27,6 +27,7 @@ test.describe('Deckoviz Phases 3 & 4 User Stories (Orb & Capture Drawer)', () =>
     await expect(page.getByTestId('voice-state-badge')).toContainText(/idle/i);
     await page.getByTestId('living-orb-button').click();
     await expect(page.getByTestId('voice-state-badge')).toContainText(/listening/i);
+    await page.getByTestId('voice-states-toggle').click();
     await page.getByTestId('voice-state-chip-thinking').click();
     await expect(page.getByTestId('voice-state-badge')).toContainText(/thinking/i);
 

@@ -23,6 +23,8 @@ import { triggerLightHaptic } from '../../utils/haptics';
 import { GlassSurface, GlassVariant } from '../ui/GlassSurface';
 import {
   CANVAS_BOARD_HEIGHT,
+  CardRect,
+  CardTransitionDelta,
   clampCardPosition,
   cycleCardTint,
   cycleCardWidth,
@@ -56,6 +58,8 @@ export interface CanvasCardProps {
   boardZoom: SharedValue<number>;
   boardHeight?: number;
   isSelected: boolean;
+  transitionDelta?: CardTransitionDelta;
+  onCardLayout?: (id: string, rect: CardRect) => void;
   onSelect: (id: string | null) => void;
   onBringToFront: (id: string) => void;
   onStartEditing?: (item: CanvasItem) => void;
@@ -70,6 +74,8 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   boardZoom,
   boardHeight = CANVAS_BOARD_HEIGHT,
   isSelected,
+  transitionDelta,
+  onCardLayout,
   onSelect,
   onBringToFront,
   onStartEditing,
@@ -95,11 +101,26 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   const liftScale = useSharedValue(1);
   const isDragging = useSharedValue(false);
 
-  const animWidth = useSharedValue(targetWidth);
+  const morphX = useSharedValue(transitionDelta ? transitionDelta.dx : 0);
+  const morphY = useSharedValue(transitionDelta ? transitionDelta.dy : 0);
+  const morphRotate = useSharedValue(
+    transitionDelta
+      ? transitionDelta.fromRotation
+      : isExpanded
+        ? item.rotation
+        : 0
+  );
+
+  const animWidth = useSharedValue(
+    transitionDelta ? transitionDelta.fromWidth : targetWidth
+  );
   const animPadding = useSharedValue(targetPadding);
   const animMinHeight = useSharedValue(targetMinHeight);
   const animImageHeight = useSharedValue(targetImageHeight);
   const prevIsExpandedRef = useRef(isExpanded);
+  const appliedTransitionKeyRef = useRef<number>(
+    transitionDelta?.transitionKey ?? 0
+  );
 
   const originX = useSharedValue(item.x);
   const originY = useSharedValue(item.y);
@@ -107,9 +128,45 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   const boardHeightSV = useSharedValue(boardHeight);
 
   useEffect(() => {
+    if (
+      transitionDelta &&
+      transitionDelta.transitionKey > 0 &&
+      appliedTransitionKeyRef.current !== transitionDelta.transitionKey
+    ) {
+      appliedTransitionKeyRef.current = transitionDelta.transitionKey;
+      morphX.value = transitionDelta.dx;
+      morphY.value = transitionDelta.dy;
+      morphRotate.value = transitionDelta.fromRotation;
+      animWidth.value = transitionDelta.fromWidth;
+    }
+
+    if (transitionDelta && transitionDelta.transitionKey > 0) {
+      morphX.value = withSpring(0, springs.switcher);
+      morphY.value = withSpring(0, springs.switcher);
+      morphRotate.value = withSpring(
+        isExpanded ? item.rotation : 0,
+        springs.switcher
+      );
+    } else {
+      morphRotate.value = withSpring(
+        isExpanded ? item.rotation : 0,
+        springs.switcher
+      );
+    }
+  }, [
+    transitionDelta,
+    isExpanded,
+    item.rotation,
+    morphX,
+    morphY,
+    morphRotate,
+    animWidth,
+  ]);
+
+  useEffect(() => {
     const modeChanged = prevIsExpandedRef.current !== isExpanded;
     prevIsExpandedRef.current = isExpanded;
-    if (modeChanged) {
+    if (modeChanged && !transitionDelta) {
       animWidth.value = targetWidth;
       animPadding.value = targetPadding;
       animMinHeight.value = targetMinHeight;
@@ -122,6 +179,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
     }
   }, [
     isExpanded,
+    transitionDelta,
     targetWidth,
     targetPadding,
     targetMinHeight,
@@ -226,16 +284,21 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
     if (!isExpanded) {
       return {
         width: animWidth.value,
-        transform: [{ scale: 1 }],
+        transform: [
+          { translateX: morphX.value },
+          { translateY: morphY.value },
+          { rotate: `${morphRotate.value}deg` },
+          { scale: 1 },
+        ],
       };
     }
 
     return {
       width: animWidth.value,
       transform: [
-        { translateX: dragX.value },
-        { translateY: dragY.value },
-        { rotate: `${item.rotation}deg` },
+        { translateX: dragX.value + morphX.value },
+        { translateY: dragY.value + morphY.value },
+        { rotate: `${morphRotate.value}deg` },
         { scale: liftScale.value },
       ],
     };
@@ -311,6 +374,9 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   return (
     <GestureDetector gesture={panGesture}>
       <Animated.View
+        onLayout={(event) => {
+          onCardLayout?.(item.id, event.nativeEvent.layout);
+        }}
         style={[
           isExpanded
             ? [

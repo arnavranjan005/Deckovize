@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AppState,
   Keyboard,
@@ -18,6 +18,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { CanvasCardTint, CanvasItem } from '../types/app';
 import { colors, radii, shadows, spacing, springs } from '../theme/tokens';
@@ -36,9 +37,13 @@ import {
   CANVAS_BOARD_WIDTH,
   CANVAS_DEFAULT_ZOOM,
   CARD_TINT_ORDER,
+  CardRect,
+  CardTransitionDelta,
   clampBoardPan,
   clampZoom,
   computeBoardHeight,
+  computeCardTransitionDelta,
+  estimateCompactCardRects,
   shouldContractFromPinch,
   shouldExpandFromPinch,
 } from '../components/journal/canvasGeometry';
@@ -62,12 +67,28 @@ export const JournalScreen: React.FC = () => {
   const [showImagePicker, setShowImagePicker] = useState(false);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [viewport, setViewport] = useState({ width: 390, height: 640 });
+  const [transitionDeltas, setTransitionDeltas] = useState<
+    Record<string, CardTransitionDelta>
+  >({});
+  const [isTransitioning, setIsTransitioning] = useState(false);
+
+  const compactScrollYRef = useRef(0);
+  const compactStackTopRef = useRef(112);
+  const compactCardRectsRef = useRef<Record<string, CardRect>>({});
+  const expandedViewportOffsetRef = useRef<{ x: number; y: number }>({
+    x: spacing.sm,
+    y: 52,
+  });
+  const transitionCounterRef = useRef(0);
+  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const boardHeight = useMemo(() => computeBoardHeight(canvasItems), [canvasItems]);
 
   const boardTranslateX = useSharedValue(0);
   const boardTranslateY = useSharedValue(0);
   const boardScale = useSharedValue(CANVAS_DEFAULT_ZOOM);
+  const hudFade = useSharedValue(1);
+  const gridFade = useSharedValue(1);
   const panStartX = useSharedValue(0);
   const panStartY = useSharedValue(0);
   const pinchStartScale = useSharedValue(CANVAS_DEFAULT_ZOOM);
@@ -78,38 +99,168 @@ export const JournalScreen: React.FC = () => {
     boardHeightSV.value = boardHeight;
   }, [boardHeight, boardHeightSV]);
 
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current) {
+        clearTimeout(transitionTimerRef.current);
+      }
+    };
+  }, []);
+
   const syncZoomPercent = useCallback((scale: number) => {
     setZoomPercent(Math.round(scale * 100));
   }, []);
 
-  const resetBoardTransform = useCallback(() => {
-    boardScale.value = withSpring(CANVAS_DEFAULT_ZOOM, springs.gentle);
-    boardTranslateX.value = withSpring(0, springs.gentle);
-    boardTranslateY.value = withSpring(0, springs.gentle);
-    syncZoomPercent(CANVAS_DEFAULT_ZOOM);
-  }, [boardScale, boardTranslateX, boardTranslateY, syncZoomPercent]);
+  const resetBoardTransform = useCallback(
+    (animate = true) => {
+      if (animate) {
+        boardScale.value = withSpring(CANVAS_DEFAULT_ZOOM, springs.gentle);
+        boardTranslateX.value = withSpring(0, springs.gentle);
+        boardTranslateY.value = withSpring(0, springs.gentle);
+      } else {
+        boardScale.value = CANVAS_DEFAULT_ZOOM;
+        boardTranslateX.value = 0;
+        boardTranslateY.value = 0;
+      }
+      syncZoomPercent(CANVAS_DEFAULT_ZOOM);
+    },
+    [boardScale, boardTranslateX, boardTranslateY, syncZoomPercent]
+  );
+
+  const prepareModeTransition = useCallback(
+    (nextMode: 'compact' | 'expanded') => {
+      transitionCounterRef.current += 1;
+      const transitionKey = transitionCounterRef.current;
+      const fallbackCompact = estimateCompactCardRects(
+        canvasItems,
+        viewport.width,
+        spacing.lg
+      );
+      const compactMax = Math.max(240, viewport.width - spacing.lg * 2);
+      const deltas: Record<string, CardTransitionDelta> = {};
+      const expOrigin = expandedViewportOffsetRef.current;
+
+      if (nextMode === 'expanded') {
+        resetBoardTransform(false);
+        hudFade.value = 0;
+        hudFade.value = withTiming(1, { duration: 280 });
+        gridFade.value = 0.2;
+        gridFade.value = withTiming(1, { duration: 320 });
+
+        for (const item of canvasItems) {
+          const measured = compactCardRectsRef.current[item.id];
+          const fromRect: CardRect = measured
+            ? {
+                x: measured.x + spacing.lg,
+                y:
+                  compactStackTopRef.current +
+                  measured.y -
+                  compactScrollYRef.current,
+                width: measured.width,
+                height: measured.height,
+              }
+            : (fallbackCompact[item.id] ?? {
+                x: spacing.lg,
+                y: 120,
+                width: compactMax,
+                height: 180,
+              });
+          const toRect: CardRect = {
+            x: expOrigin.x + item.x,
+            y: expOrigin.y + item.y,
+            width: item.width,
+            height: fromRect.height,
+          };
+          deltas[item.id] = computeCardTransitionDelta({
+            item,
+            toExpanded: true,
+            fromRect,
+            toRect,
+            transitionKey,
+          });
+        }
+      } else {
+        const scale = boardScale.value;
+        const tx = boardTranslateX.value;
+        const ty = boardTranslateY.value;
+
+        for (const item of canvasItems) {
+          const measured = compactCardRectsRef.current[item.id];
+          const fromRect: CardRect = {
+            x: expOrigin.x + tx + item.x * scale,
+            y: expOrigin.y + ty + item.y * scale,
+            width: item.width * scale,
+            height: measured?.height ?? 180,
+          };
+          const toRect: CardRect = measured
+            ? {
+                x: measured.x + spacing.lg,
+                y: compactStackTopRef.current + measured.y,
+                width: measured.width,
+                height: measured.height,
+              }
+            : (fallbackCompact[item.id] ?? {
+                x: spacing.lg,
+                y: 120,
+                width: compactMax,
+                height: 180,
+              });
+          deltas[item.id] = computeCardTransitionDelta({
+            item,
+            toExpanded: false,
+            fromRect,
+            toRect,
+            transitionKey,
+          });
+        }
+      }
+
+      setTransitionDeltas(deltas);
+      setIsTransitioning(true);
+      if (transitionTimerRef.current) {
+        clearTimeout(transitionTimerRef.current);
+      }
+      transitionTimerRef.current = setTimeout(() => {
+        setIsTransitioning(false);
+      }, 420);
+    },
+    [
+      canvasItems,
+      viewport.width,
+      resetBoardTransform,
+      hudFade,
+      gridFade,
+      boardScale,
+      boardTranslateX,
+      boardTranslateY,
+    ]
+  );
+
+  const handleCompactCardLayout = useCallback((id: string, rect: CardRect) => {
+    compactCardRectsRef.current[id] = rect;
+  }, []);
 
   const handleToggleMode = useCallback(() => {
-    const next = toggleJournalMode();
-    if (next === 'expanded') {
-      resetBoardTransform();
-    }
-  }, [toggleJournalMode, resetBoardTransform]);
+    const nextMode = journalMode === 'compact' ? 'expanded' : 'compact';
+    prepareModeTransition(nextMode);
+    toggleJournalMode();
+  }, [journalMode, prepareModeTransition, toggleJournalMode]);
 
   const handleExpandFromPinch = useCallback(() => {
     if (journalMode !== 'expanded') {
       void triggerLightHaptic();
+      prepareModeTransition('expanded');
       setJournalMode('expanded');
-      resetBoardTransform();
     }
-  }, [journalMode, setJournalMode, resetBoardTransform]);
+  }, [journalMode, prepareModeTransition, setJournalMode]);
 
   const handleContractFromPinch = useCallback(() => {
     if (journalMode !== 'compact') {
       void triggerLightHaptic();
+      prepareModeTransition('compact');
       setJournalMode('compact');
     }
-  }, [journalMode, setJournalMode]);
+  }, [journalMode, prepareModeTransition, setJournalMode]);
 
   const handleViewportLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -341,12 +492,22 @@ export const JournalScreen: React.FC = () => {
     [boardScale, boardTranslateX, boardTranslateY, viewport, boardHeight]
   );
 
+  const hudAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: hudFade.value,
+    transform: [{ translateY: (1 - hudFade.value) * -8 }],
+  }));
+
+  const gridAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: gridFade.value,
+  }));
+
   const isExpanded = journalMode === 'expanded';
   const compactMaxWidth = Math.max(240, viewport.width - spacing.lg * 2);
 
   return (
     <View
       testID="journal-screen-shell"
+      accessibilityState={{ busy: isTransitioning }}
       onLayout={handleViewportLayout}
       style={styles.root}
     >
@@ -362,6 +523,10 @@ export const JournalScreen: React.FC = () => {
               contentContainerStyle={styles.compactContainer}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
+              scrollEventThrottle={16}
+              onScroll={(event) => {
+                compactScrollYRef.current = event.nativeEvent.contentOffset.y;
+              }}
             >
             <View style={styles.header}>
               <Text testID="journal-date-label" style={[typography.editorialDate, styles.dateLabel]}>
@@ -375,7 +540,12 @@ export const JournalScreen: React.FC = () => {
               </Text>
             </View>
 
-            <View style={styles.cardsStack}>
+            <View
+              style={styles.cardsStack}
+              onLayout={(event) => {
+                compactStackTopRef.current = event.nativeEvent.layout.y;
+              }}
+            >
               {canvasItems.map((item) => (
                 <CanvasCard
                   key={item.id}
@@ -385,6 +555,8 @@ export const JournalScreen: React.FC = () => {
                   boardZoom={boardScale}
                   boardHeight={boardHeight}
                   isSelected={selectedCardId === item.id}
+                  transitionDelta={transitionDeltas[item.id]}
+                  onCardLayout={handleCompactCardLayout}
                   onSelect={setSelectedCardId}
                   onBringToFront={bringCanvasItemToFront}
                   onUpdateItem={updateCanvasItem}
@@ -402,55 +574,66 @@ export const JournalScreen: React.FC = () => {
           keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
           style={styles.expandedStage}
         >
-          <GlassSurface
-            testID="spatial-canvas-hud"
-            variant="elevated"
-            borderRadius={radii.card}
-            style={styles.hudPill}
-            contentStyle={styles.hudInner}
-          >
-            <Text style={[typography.caption, styles.hudTitle]}>
-              Spatial Canvas · {canvasItems.length} items
-            </Text>
-            <View style={styles.hudControls}>
-              <Pressable
-                testID="canvas-zoom-out-button"
-                accessibilityRole="button"
-                accessibilityLabel="Zoom out"
-                onPress={() => handleAdjustZoom(-0.2)}
-                style={styles.hudChip}
-              >
-                <Text style={[typography.button, styles.hudChipText]}>−</Text>
-              </Pressable>
-              <Text testID="canvas-zoom-label" style={[typography.caption, styles.zoomText]}>
-                {zoomPercent}%
+          <Animated.View style={hudAnimatedStyle}>
+            <GlassSurface
+              testID="spatial-canvas-hud"
+              variant="elevated"
+              borderRadius={radii.card}
+              style={styles.hudPill}
+              contentStyle={styles.hudInner}
+            >
+              <Text style={[typography.caption, styles.hudTitle]}>
+                Spatial Canvas · {canvasItems.length} items
               </Text>
-              <Pressable
-                testID="canvas-zoom-in-button"
-                accessibilityRole="button"
-                accessibilityLabel="Zoom in"
-                onPress={() => handleAdjustZoom(0.2)}
-                style={styles.hudChip}
-              >
-                <Text style={[typography.button, styles.hudChipText]}>+</Text>
-              </Pressable>
-              <Pressable
-                testID="canvas-reset-view-button"
-                accessibilityRole="button"
-                accessibilityLabel="Reset canvas view"
-                onPress={() => {
-                  void triggerLightHaptic();
-                  resetBoardTransform();
-                }}
-                style={styles.hudChip}
-              >
-                <Text style={[typography.caption, styles.hudChipText]}>Reset</Text>
-              </Pressable>
-            </View>
-          </GlassSurface>
+              <View style={styles.hudControls}>
+                <Pressable
+                  testID="canvas-zoom-out-button"
+                  accessibilityRole="button"
+                  accessibilityLabel="Zoom out"
+                  onPress={() => handleAdjustZoom(-0.2)}
+                  style={styles.hudChip}
+                >
+                  <Text style={[typography.button, styles.hudChipText]}>−</Text>
+                </Pressable>
+                <Text testID="canvas-zoom-label" style={[typography.caption, styles.zoomText]}>
+                  {zoomPercent}%
+                </Text>
+                <Pressable
+                  testID="canvas-zoom-in-button"
+                  accessibilityRole="button"
+                  accessibilityLabel="Zoom in"
+                  onPress={() => handleAdjustZoom(0.2)}
+                  style={styles.hudChip}
+                >
+                  <Text style={[typography.button, styles.hudChipText]}>+</Text>
+                </Pressable>
+                <Pressable
+                  testID="canvas-reset-view-button"
+                  accessibilityRole="button"
+                  accessibilityLabel="Reset canvas view"
+                  onPress={() => {
+                    void triggerLightHaptic();
+                    resetBoardTransform();
+                  }}
+                  style={styles.hudChip}
+                >
+                  <Text style={[typography.caption, styles.hudChipText]}>Reset</Text>
+                </Pressable>
+              </View>
+            </GlassSurface>
+          </Animated.View>
 
           <GestureDetector gesture={spatialBoardGesture}>
-            <View testID="spatial-canvas-viewport" style={styles.canvasViewport}>
+            <View
+              testID="spatial-canvas-viewport"
+              style={styles.canvasViewport}
+              onLayout={(event) => {
+                expandedViewportOffsetRef.current = {
+                  x: spacing.sm + event.nativeEvent.layout.x,
+                  y: event.nativeEvent.layout.y,
+                };
+              }}
+            >
               <Animated.View
                 testID="spatial-canvas-board"
                 style={[
@@ -462,10 +645,12 @@ export const JournalScreen: React.FC = () => {
                   boardAnimatedStyle,
                 ]}
               >
-                <DottedCanvasGrid
-                  width={CANVAS_BOARD_WIDTH}
-                  height={boardHeight}
-                />
+                <Animated.View style={[StyleSheet.absoluteFill, gridAnimatedStyle]} pointerEvents="none">
+                  <DottedCanvasGrid
+                    width={CANVAS_BOARD_WIDTH}
+                    height={boardHeight}
+                  />
+                </Animated.View>
 
                 <Pressable
                   accessibilityLabel="Clear card selection"
@@ -481,6 +666,7 @@ export const JournalScreen: React.FC = () => {
                     boardZoom={boardScale}
                     boardHeight={boardHeight}
                     isSelected={selectedCardId === item.id}
+                    transitionDelta={transitionDeltas[item.id]}
                     onSelect={setSelectedCardId}
                     onBringToFront={bringCanvasItemToFront}
                     onStartEditing={handleFocusEditedCard}

@@ -97,4 +97,93 @@ describe('CaptureDrawer (Phase 4 Integration)', () => {
     expect(onDetentChange).toHaveBeenCalledWith('collapsed');
     expect(queryByTestId('voice-draft-input')).toBeNull();
   });
+
+  it('captures earlier conversation turns, saves local scratch notes, and supports edit/pin/remove', async () => {
+    const progress = makeMutable(0);
+    const onPinNote = jest.fn();
+    const onSaveScratchNote = jest.fn();
+    const onUpdateScratchNote = jest.fn();
+    const onRemoveScratchNote = jest.fn();
+    const onPromoteScratchNote = jest.fn();
+
+    const turns = [
+      {
+        id: 'turn-1',
+        role: 'assistant' as const,
+        text: 'Earlier atmospheric suggestion',
+        createdAt: '2026-12-07T09:00:00Z',
+      },
+      {
+        id: 'turn-2',
+        role: 'user' as const,
+        text: 'Keep it calm and porcelain',
+        createdAt: '2026-12-07T09:01:00Z',
+      },
+      {
+        id: 'turn-3',
+        role: 'assistant' as const,
+        text: 'Latest reflection line',
+        createdAt: '2026-12-07T09:02:00Z',
+      },
+    ];
+
+    const notes: ScratchNote[] = [
+      {
+        id: 'note-local-1',
+        text: 'Local unpinned scratch note',
+        createdAt: '2026-12-07T09:03:00Z',
+      },
+    ];
+
+    const { getByTestId } = await render(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <CaptureDrawer
+          stageHeight={720}
+          bottomInset={20}
+          drawerProgress={progress}
+          latestAiText="Latest reflection line"
+          latestAiTurnId="turn-3"
+          conversationTurns={turns}
+          scratchNotes={notes}
+          onPinNote={onPinNote}
+          onSaveScratchNote={onSaveScratchNote}
+          onUpdateScratchNote={onUpdateScratchNote}
+          onRemoveScratchNote={onRemoveScratchNote}
+          onPromoteScratchNote={onPromoteScratchNote}
+        />
+      </GestureHandlerRootView>
+    );
+
+    await fireEvent.press(getByTestId('capture-drawer-collapsed-trigger'));
+    expect(getByTestId('capture-conversation-strip')).toBeTruthy();
+
+    // Capture an earlier turn from the conversation strip
+    await fireEvent.press(getByTestId('capture-turn-chip-turn-1'));
+    expect(getByTestId('voice-draft-input').props.value).toBe(
+      'Earlier atmospheric suggestion'
+    );
+
+    // Save locally without pinning to Journal
+    await fireEvent.press(getByTestId('save-scratch-note-button'));
+    expect(onSaveScratchNote).toHaveBeenCalledWith('Earlier atmospheric suggestion');
+    expect(onPinNote).not.toHaveBeenCalled();
+
+    // Edit, promote, and remove an existing local scratch note
+    await fireEvent.press(getByTestId('scratch-note-edit-note-local-1'));
+    await fireEvent.changeText(
+      getByTestId('scratch-note-input-note-local-1'),
+      'Edited local scratch note'
+    );
+    await fireEvent.press(getByTestId('scratch-note-save-note-local-1'));
+    expect(onUpdateScratchNote).toHaveBeenCalledWith(
+      'note-local-1',
+      'Edited local scratch note'
+    );
+
+    await fireEvent.press(getByTestId('scratch-note-pin-note-local-1'));
+    expect(onPromoteScratchNote).toHaveBeenCalledWith('note-local-1');
+
+    await fireEvent.press(getByTestId('scratch-note-delete-note-local-1'));
+    expect(onRemoveScratchNote).toHaveBeenCalledWith('note-local-1');
+  });
 });
