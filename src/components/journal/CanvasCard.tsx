@@ -56,6 +56,7 @@ export interface CanvasCardProps {
   isSelected: boolean;
   onSelect: (id: string | null) => void;
   onBringToFront: (id: string) => void;
+  onStartEditing?: (item: CanvasItem) => void;
   onUpdateItem: (id: string, patch: Partial<CanvasItem>) => void;
   onRemoveItem: (id: string) => void;
 }
@@ -68,6 +69,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
   isSelected,
   onSelect,
   onBringToFront,
+  onStartEditing,
   onUpdateItem,
   onRemoveItem,
 }) => {
@@ -204,6 +206,10 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
   const handleOpenEdit = () => {
     void triggerLightHaptic();
     onSelect(item.id);
+    if (isExpanded) {
+      onBringToFront(item.id);
+      onStartEditing?.(item);
+    }
     setDraftText(
       item.type === 'image' ? (item.caption ?? item.content) : item.content
     );
@@ -317,25 +323,25 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
 
           {isEditing ? (
             <View style={styles.editContainer}>
-              <TextInput
-                testID={`journal-card-input-${item.id}`}
-                value={draftText}
-                onChangeText={setDraftText}
-                multiline
-                autoFocus
-                placeholder={
-                  item.type === 'image'
-                    ? 'Add a moodboard caption...'
-                    : 'Write your reflection...'
-                }
-                placeholderTextColor={colors.navyMuted}
-                style={[typography.body, styles.editInput]}
-              />
               <View style={styles.editActions}>
+                <Pressable
+                  testID={`journal-card-done-${item.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel="Dismiss keyboard"
+                  onPress={() => Keyboard.dismiss()}
+                  style={styles.miniPill}
+                >
+                  <Text style={[typography.caption, styles.miniPillText]}>
+                    Done
+                  </Text>
+                </Pressable>
                 <Pressable
                   testID={`journal-card-cancel-${item.id}`}
                   accessibilityRole="button"
-                  onPress={() => setIsEditing(false)}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setIsEditing(false);
+                  }}
                   style={styles.miniPill}
                 >
                   <Text style={[typography.caption, styles.miniPillText]}>
@@ -353,6 +359,20 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
                   </Text>
                 </Pressable>
               </View>
+              <TextInput
+                testID={`journal-card-input-${item.id}`}
+                value={draftText}
+                onChangeText={setDraftText}
+                multiline
+                autoFocus
+                placeholder={
+                  item.type === 'image'
+                    ? 'Add a moodboard caption...'
+                    : 'Write your reflection...'
+                }
+                placeholderTextColor={colors.navyMuted}
+                style={[typography.body, styles.editInput]}
+              />
             </View>
           ) : (
             <Pressable

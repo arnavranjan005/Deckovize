@@ -92,8 +92,13 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     expect(created?.tint).toBe('teal');
     expect(getByText('Frosted linen sconce by window')).toBeTruthy();
 
-    // Edit inline
+    // Edit inline (Done dismisses keyboard cleanly, Save commits text)
     await fireEvent.press(getByTestId(`journal-card-edit-${created!.id}`));
+    const cardDismissSpy = jest.spyOn(Keyboard, 'dismiss');
+    await fireEvent.press(getByTestId(`journal-card-done-${created!.id}`));
+    expect(cardDismissSpy).toHaveBeenCalled();
+    cardDismissSpy.mockRestore();
+
     await fireEvent.changeText(
       getByTestId(`journal-card-input-${created!.id}`),
       'Frosted linen sconce with icy rim'

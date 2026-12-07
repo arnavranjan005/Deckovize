@@ -18,7 +18,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
-import { CanvasCardTint } from '../types/app';
+import { CanvasCardTint, CanvasItem } from '../types/app';
 import { colors, radii, shadows, spacing, springs } from '../theme/tokens';
 import { fontFamilies, typography } from '../theme/typography';
 import { useAppStore } from '../store/appStore';
@@ -259,6 +259,29 @@ export const JournalScreen: React.FC = () => {
     resetBoardTransform();
   };
 
+  const handleFocusEditedCard = useCallback(
+    (item: CanvasItem) => {
+      const scale = boardScale.value;
+      const currentScreenY = boardTranslateY.value + item.y * scale;
+      const estimatedBottomScreenY = currentScreenY + 210 * scale;
+      const safeThreshold = Math.min(310, viewport.height * 0.46);
+      if (estimatedBottomScreenY > safeThreshold || currentScreenY < 12) {
+        const targetTranslateY = 20 - item.y * scale;
+        const clamped = clampBoardPan(
+          boardTranslateX.value,
+          targetTranslateY,
+          scale,
+          viewport.width,
+          viewport.height,
+          boardHeight
+        );
+        boardTranslateX.value = withSpring(clamped.x, springs.tactile);
+        boardTranslateY.value = withSpring(clamped.y, springs.tactile);
+      }
+    },
+    [boardScale, boardTranslateX, boardTranslateY, viewport, boardHeight]
+  );
+
   const isExpanded = journalMode === 'expanded';
 
   return (
@@ -312,7 +335,12 @@ export const JournalScreen: React.FC = () => {
           </GestureDetector>
         </KeyboardAvoidingView>
       ) : (
-        <View testID="journal-expanded-view" style={styles.expandedStage}>
+        <KeyboardAvoidingView
+          testID="journal-expanded-view"
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+          style={styles.expandedStage}
+        >
           <GlassSurface
             testID="spatial-canvas-hud"
             variant="elevated"
@@ -394,6 +422,7 @@ export const JournalScreen: React.FC = () => {
                     isSelected={selectedCardId === item.id}
                     onSelect={setSelectedCardId}
                     onBringToFront={bringCanvasItemToFront}
+                    onStartEditing={handleFocusEditedCard}
                     onUpdateItem={updateCanvasItem}
                     onRemoveItem={removeCanvasItem}
                   />
@@ -401,7 +430,7 @@ export const JournalScreen: React.FC = () => {
               </Animated.View>
             </View>
           </GestureDetector>
-        </View>
+        </KeyboardAvoidingView>
       )}
 
       {showNoteComposer ? (
