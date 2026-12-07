@@ -228,4 +228,35 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
       jest.useRealTimers();
     }
   });
+
+  it('visibly resizes card width and image height in Compact mode when cycling S / M / L', async () => {
+    const { StyleSheet } = require('react-native');
+    const { getByTestId } = await renderJournal();
+
+    await fireEvent.press(getByTestId('journal-card-body-card-seed-moodboard'));
+    const imageM = StyleSheet.flatten(
+      getByTestId('journal-card-image-card-seed-moodboard').props.style
+    );
+    expect(imageM.height).toBe(132);
+
+    // M -> L
+    await fireEvent.press(getByTestId('journal-card-size-card-seed-moodboard'));
+    const imageL = StyleSheet.flatten(
+      getByTestId('journal-card-image-card-seed-moodboard').props.style
+    );
+    expect(imageL.height).toBe(172);
+    expect(
+      appStore.getState().canvasItems.find((i) => i.id === 'card-seed-moodboard')?.width
+    ).toBe(300);
+
+    // L -> S
+    await fireEvent.press(getByTestId('journal-card-size-card-seed-moodboard'));
+    const imageS = StyleSheet.flatten(
+      getByTestId('journal-card-image-card-seed-moodboard').props.style
+    );
+    expect(imageS.height).toBe(96);
+    expect(
+      appStore.getState().canvasItems.find((i) => i.id === 'card-seed-moodboard')?.width
+    ).toBe(200);
+  });
 });

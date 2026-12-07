@@ -78,6 +78,23 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
       page.getByTestId('journal-screen-shell').getByText(customThought)
     ).toBeVisible();
 
+    // Compact card Size S/M/L visually resizes card width & image height in Compact Daily Pad
+    await page.getByTestId('journal-card-body-card-seed-moodboard').click();
+    const compactCardM = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
+    await page.getByTestId('journal-card-size-card-seed-moodboard').click();
+    const compactCardL = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
+    await page.getByTestId('journal-card-size-card-seed-moodboard').click();
+    const compactCardS = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
+    expect(compactCardM).not.toBeNull();
+    expect(compactCardL).not.toBeNull();
+    expect(compactCardS).not.toBeNull();
+    if (compactCardM && compactCardL && compactCardS) {
+      expect(compactCardL.width).toBeGreaterThan(compactCardM.width);
+      expect(compactCardS.width).toBeLessThan(compactCardM.width);
+    }
+    // Restore M for subsequent expanded overlap assertion
+    await page.getByTestId('journal-card-size-card-seed-moodboard').click();
+
     // US-20: Expand to Spatial Canvas and verify seeded cards render cleanly with no overlap
     await page.getByTestId('journal-toggle-mode-button').click();
     await expect(page.getByTestId('journal-expanded-view')).toBeVisible();

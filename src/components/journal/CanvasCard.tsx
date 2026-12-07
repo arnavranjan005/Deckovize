@@ -27,6 +27,7 @@ import {
   cycleCardTint,
   cycleCardWidth,
   getCardSizeLabel,
+  getCardSizeLayout,
 } from './canvasGeometry';
 import { resolveCardImageSource } from './moodboardPresets';
 
@@ -253,6 +254,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
 
   const imageSource = item.type === 'image' ? resolveCardImageSource(item) : null;
   const sizeLabel = getCardSizeLabel(item.width);
+  const sizeLayout = getCardSizeLayout(item.width);
 
   return (
     <GestureDetector gesture={panGesture}>
@@ -268,7 +270,12 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
                   zIndex: item.zIndex + (isSelected ? 500 : 0),
                 },
               ]
-            : styles.compactWrapper,
+            : [
+                styles.compactWrapper,
+                {
+                  width: sizeLayout.compactWidthPercent,
+                },
+              ],
           animatedContainerStyle,
         ]}
       >
@@ -280,7 +287,13 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
             isSelected && styles.cardSelected,
             isExpanded && shadows.floating,
           ]}
-          contentStyle={styles.cardInner}
+          contentStyle={[
+            styles.cardInner,
+            !isExpanded && {
+              padding: sizeLayout.compactPadding,
+              minHeight: sizeLayout.compactMinHeight,
+            },
+          ]}
         >
           <View style={styles.cardHeader}>
             <View
@@ -315,7 +328,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
               <Image
                 testID={`journal-card-image-${item.id}`}
                 source={imageSource}
-                style={styles.cardImage}
+                style={[styles.cardImage, { height: sizeLayout.imageHeight }]}
                 resizeMode="cover"
               />
             </View>
@@ -446,7 +459,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
 
 const styles = StyleSheet.create({
   compactWrapper: {
-    width: '100%',
+    alignSelf: 'flex-start',
   },
   expandedWrapper: {
     position: 'absolute',
