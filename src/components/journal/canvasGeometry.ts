@@ -66,7 +66,8 @@ export function estimateCardHeight(item: CanvasItem): number {
   const textHeight = Math.max(2, lines) * lineHeight;
 
   if (item.type === 'image') {
-    return 224 + textHeight;
+    const { imageHeight } = getCardSizeLayout(item.width);
+    return 92 + imageHeight + textHeight;
   }
   return 104 + textHeight;
 }
@@ -134,10 +135,46 @@ export function cycleCardWidth(current: number): number {
   return CARD_WIDTH_PRESETS[(idx + 1) % CARD_WIDTH_PRESETS.length];
 }
 
-export function getCardSizeLabel(width: number): 'S' | 'M' | 'L' {
+export type CardSizeLabel = 'S' | 'M' | 'L';
+
+export interface CardSizeLayout {
+  compactWidthPercent: `${number}%`;
+  compactWidthRatio: number;
+  imageHeight: number;
+  compactPadding: number;
+  compactMinHeight?: number;
+}
+
+export const CARD_SIZE_LAYOUTS: Record<CardSizeLabel, CardSizeLayout> = {
+  S: {
+    compactWidthPercent: '76%',
+    compactWidthRatio: 0.76,
+    imageHeight: 96,
+    compactPadding: 12,
+  },
+  M: {
+    compactWidthPercent: '88%',
+    compactWidthRatio: 0.88,
+    imageHeight: 132,
+    compactPadding: 18,
+  },
+  L: {
+    compactWidthPercent: '100%',
+    compactWidthRatio: 1,
+    imageHeight: 172,
+    compactPadding: 22,
+    compactMinHeight: 152,
+  },
+};
+
+export function getCardSizeLabel(width: number): CardSizeLabel {
   if (width <= 215) return 'S';
   if (width >= 278) return 'L';
   return 'M';
+}
+
+export function getCardSizeLayout(width: number): CardSizeLayout {
+  return CARD_SIZE_LAYOUTS[getCardSizeLabel(width)];
 }
 
 /**

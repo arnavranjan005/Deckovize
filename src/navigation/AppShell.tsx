@@ -5,7 +5,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
 } from 'react-native-reanimated';
 import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { GlassSurface } from '../components/ui/GlassSurface';
@@ -14,8 +13,9 @@ import { VoiceScreenShell } from '../screens/VoiceScreenShell';
 import { JournalScreen } from '../screens/JournalScreen';
 import { DesignSystemPreviewScreen } from '../screens/DesignSystemPreviewScreen';
 import { useAppStore } from '../store/appStore';
-import { colors, radii, spacing, springs } from '../theme/tokens';
+import { colors, radii, shadows, spacing, springs } from '../theme/tokens';
 import { fontFamilies, typography } from '../theme/typography';
+import { triggerLightHaptic } from '../utils/haptics';
 
 export const AppShell: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -30,9 +30,10 @@ export const AppShell: React.FC = () => {
   const voiceProgress = useSharedValue(activeTab === 'voice' ? 1 : 0);
 
   useEffect(() => {
-    voiceProgress.value = withTiming(activeTab === 'voice' ? 1 : 0, {
-      duration: 240,
-    });
+    voiceProgress.value = withSpring(
+      activeTab === 'voice' ? 1 : 0,
+      springs.switcher
+    );
   }, [activeTab, voiceProgress]);
 
   useEffect(() => {
@@ -43,24 +44,21 @@ export const AppShell: React.FC = () => {
     return () => clearTimeout(timer);
   }, [lastSavedToast, dismissToast]);
 
-  const voicePaneStyle = useAnimatedStyle(() => ({
-    opacity: voiceProgress.value,
-    transform: [
-      { scale: withSpring(0.98 + voiceProgress.value * 0.02, springs.gentle) },
-    ],
-  }));
+  const voicePaneStyle = useAnimatedStyle(() => {
+    const progress = Math.max(0, Math.min(1, voiceProgress.value));
+    return {
+      opacity: progress,
+      transform: [{ scale: 0.98 + progress * 0.02 }],
+    };
+  });
 
-  const journalPaneStyle = useAnimatedStyle(() => ({
-    opacity: 1 - voiceProgress.value,
-    transform: [
-      {
-        scale: withSpring(
-          0.98 + (1 - voiceProgress.value) * 0.02,
-          springs.gentle
-        ),
-      },
-    ],
-  }));
+  const journalPaneStyle = useAnimatedStyle(() => {
+    const progress = Math.max(0, Math.min(1, 1 - voiceProgress.value));
+    return {
+      opacity: progress,
+      transform: [{ scale: 0.98 + progress * 0.02 }],
+    };
+  });
 
   return (
     <AmbientBackdrop>
@@ -89,36 +87,15 @@ export const AppShell: React.FC = () => {
                 testID="open-ui-kit-button"
                 accessibilityRole="button"
                 accessibilityLabel="Open UI Kit preview"
-                onPress={() => setShowDesignKitPreview(true)}
+                onPress={() => {
+                  void triggerLightHaptic();
+                  setShowDesignKitPreview(true);
+                }}
                 style={styles.kitPill}
               >
                 <Text style={[typography.caption, styles.kitPillText]}>UI Kit</Text>
               </Pressable>
             </View>
-
-            {lastSavedToast ? (
-              <GlassSurface
-                testID="saved-toast-banner"
-                variant="tealWash"
-                borderRadius={radii.pill}
-                style={styles.toast}
-                contentStyle={styles.toastInner}
-              >
-                <Text style={[typography.caption, styles.toastText]}>
-                  {lastSavedToast.message}
-                </Text>
-                <Pressable
-                  testID="toast-view-journal-button"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    dismissToast();
-                    setActiveTab('journal');
-                  }}
-                >
-                  <Text style={[typography.button, styles.toastLink]}>View</Text>
-                </Pressable>
-              </GlassSurface>
-            ) : null}
 
             <View style={styles.stage}>
               <Animated.View
@@ -141,6 +118,33 @@ export const AppShell: React.FC = () => {
               >
                 <JournalScreen />
               </Animated.View>
+
+              {lastSavedToast ? (
+                <View pointerEvents="box-none" style={styles.toastOverlay}>
+                  <GlassSurface
+                    testID="saved-toast-banner"
+                    variant="tealWash"
+                    borderRadius={radii.pill}
+                    style={[styles.toast, shadows.floating]}
+                    contentStyle={styles.toastInner}
+                  >
+                    <Text style={[typography.caption, styles.toastText]}>
+                      {lastSavedToast.message}
+                    </Text>
+                    <Pressable
+                      testID="toast-view-journal-button"
+                      accessibilityRole="button"
+                      onPress={() => {
+                        void triggerLightHaptic();
+                        dismissToast();
+                        setActiveTab('journal');
+                      }}
+                    >
+                      <Text style={[typography.button, styles.toastLink]}>View</Text>
+                    </Pressable>
+                  </GlassSurface>
+                </View>
+              ) : null}
             </View>
           </>
         )}
@@ -182,10 +186,16 @@ const styles = StyleSheet.create({
     color: colors.navyPrimary,
     fontFamily: fontFamilies.sansSemiBold,
   },
+  toastOverlay: {
+    position: 'absolute',
+    top: spacing.xs,
+    left: spacing.md,
+    right: spacing.md,
+    alignItems: 'center',
+    zIndex: 45,
+  },
   toast: {
     alignSelf: 'center',
-    marginBottom: spacing.xs,
-    zIndex: 25,
   },
   toastInner: {
     paddingHorizontal: spacing.md,

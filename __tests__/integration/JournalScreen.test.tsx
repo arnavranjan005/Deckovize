@@ -1,6 +1,7 @@
 import React from 'react';
 import { Keyboard } from 'react-native';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -27,15 +28,20 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     appStore.getState().resetStore();
   });
 
-  it('renders Compact Daily Pad mode with seeded quote, text, and moodboard image cards', async () => {
+  it('renders Compact Daily Pad mode with 5 seeded cards including 2 moodboard images and dynamic date label', async () => {
     const { getByTestId, getByText } = await renderJournal();
 
     expect(getByTestId('journal-screen-shell')).toBeTruthy();
     expect(getByTestId('journal-compact-view')).toBeTruthy();
+    expect(getByTestId('journal-date-label').props.children).toMatch(
+      /Reflection · Living Board$/
+    );
     expect(getByText('Multimodal Journal')).toBeTruthy();
     expect(getByTestId('journal-card-card-seed-quote')).toBeTruthy();
     expect(getByTestId('journal-card-card-seed-moodboard')).toBeTruthy();
     expect(getByTestId('journal-card-image-card-seed-moodboard')).toBeTruthy();
+    expect(getByTestId('journal-card-card-seed-moodboard-horizon')).toBeTruthy();
+    expect(getByTestId('journal-card-image-card-seed-moodboard-horizon')).toBeTruthy();
     expect(within(getByTestId('journal-card-card-seed-quote')).getByText('Voice Insight')).toBeTruthy();
   });
 
@@ -182,5 +188,87 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     await waitFor(() => {
       expect(getByText('Studio plaster sample')).toBeTruthy();
     });
+  });
+
+  it('triggers exactly one light haptic tick per JournalActionBar button press (no double haptics)', async () => {
+    const { getByTestId } = await renderJournal();
+    (Haptics.impactAsync as jest.Mock).mockClear();
+
+    await fireEvent.press(getByTestId('journal-toggle-mode-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(getByTestId('journal-tidy-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+
+    await fireEvent.press(getByTestId('journal-add-note-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(3);
+
+    await fireEvent.press(getByTestId('journal-note-composer-cancel'));
+    await fireEvent.press(getByTestId('journal-add-image-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(4);
+  });
+
+  it('refreshes journal-date-label automatically when crossing local midnight', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date(2026, 11, 7, 23, 59, 58, 0));
+      const { getByTestId } = await renderJournal();
+      expect(getByTestId('journal-date-label').props.children).toBe(
+        'Monday Reflection · Living Board'
+      );
+
+      await act(async () => {
+        jest.advanceTimersByTime(3000);
+      });
+
+      expect(getByTestId('journal-date-label').props.children).toBe(
+        'Tuesday Reflection · Living Board'
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('visibly resizes card width and image height in Compact mode when cycling S / M / L', async () => {
+    const { StyleSheet } = require('react-native');
+    const { getByTestId } = await renderJournal();
+
+    await fireEvent.press(getByTestId('journal-card-body-card-seed-moodboard'));
+    const frameM = StyleSheet.flatten(
+      getByTestId('journal-card-image-frame-card-seed-moodboard').props.style
+    );
+    const wrapM = StyleSheet.flatten(
+      getByTestId('journal-card-card-seed-moodboard').parent?.props.style
+    );
+    expect(frameM.height).toBe(132);
+
+    // M -> L
+    await fireEvent.press(getByTestId('journal-card-size-card-seed-moodboard'));
+    const frameL = StyleSheet.flatten(
+      getByTestId('journal-card-image-frame-card-seed-moodboard').props.style
+    );
+    const wrapL = StyleSheet.flatten(
+      getByTestId('journal-card-card-seed-moodboard').parent?.props.style
+    );
+    expect(frameL.height).toBe(172);
+    expect(wrapL.width).toBeGreaterThan(wrapM.width);
+    expect(
+      appStore.getState().canvasItems.find((i) => i.id === 'card-seed-moodboard')?.width
+    ).toBe(300);
+
+    // L -> S (stays horizontally centered in Compact mode)
+    await fireEvent.press(getByTestId('journal-card-size-card-seed-moodboard'));
+    const frameS = StyleSheet.flatten(
+      getByTestId('journal-card-image-frame-card-seed-moodboard').props.style
+    );
+    const wrapS = StyleSheet.flatten(
+      getByTestId('journal-card-card-seed-moodboard').parent?.props.style
+    );
+    expect(frameS.height).toBe(96);
+    expect(wrapS.width).toBeLessThan(wrapM.width);
+    expect(wrapS.alignSelf).toBe('center');
+    expect(
+      appStore.getState().canvasItems.find((i) => i.id === 'card-seed-moodboard')?.width
+    ).toBe(200);
   });
 });

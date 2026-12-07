@@ -1,4 +1,5 @@
 import React from 'react';
+import * as Haptics from 'expo-haptics';
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -21,6 +22,7 @@ const renderApp = () =>
 
 describe('Voice-to-Journal cross-experience integration (Phases 2–4)', () => {
   beforeEach(() => {
+    jest.clearAllMocks();
     appStore.getState().resetStore();
   });
 
@@ -127,5 +129,31 @@ describe('Voice-to-Journal cross-experience integration (Phases 2–4)', () => {
     expect(getByTestId('mode-switcher')).toBeTruthy();
     expect(getByTestId('open-ui-kit-button')).toBeTruthy();
     expect(getByTestId('capture-drawer')).toBeTruthy();
+  });
+
+  it('jumps directly to Journal via toast View action and fires single crisp haptics', async () => {
+    const { getByTestId, queryByTestId } = await renderApp();
+
+    await fireEvent.press(getByTestId('capture-drawer-collapsed-trigger'));
+    await fireEvent.changeText(
+      getByTestId('voice-draft-input'),
+      'Warm ambient light over still alabaster'
+    );
+
+    (Haptics.impactAsync as jest.Mock).mockClear();
+    await fireEvent.press(getByTestId('pin-to-journal-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    expect(getByTestId('saved-toast-banner')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('toast-view-journal-button'));
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+    expect(queryByTestId('saved-toast-banner')).toBeNull();
+    expect(appStore.getState().activeTab).toBe('journal');
+    expect(appStore.getState().unreadJournalCount).toBe(0);
+    expect(
+      within(getByTestId('journal-screen-shell')).getByText(
+        'Warm ambient light over still alabaster'
+      )
+    ).toBeTruthy();
   });
 });

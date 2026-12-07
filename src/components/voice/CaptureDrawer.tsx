@@ -18,6 +18,7 @@ import Animated, {
   useSharedValue,
   withSequence,
   withSpring,
+  withTiming,
 } from 'react-native-reanimated';
 import { ScratchNote } from '../../types/app';
 import { colors, radii, shadows, spacing, springs } from '../../theme/tokens';
@@ -162,9 +163,8 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     if (!capturedText) return;
     void triggerLightHaptic();
     chipPopScale.value = withSequence(
-      withSpring(0.94, TACTILE_SPRING),
-      withSpring(1.03, TACTILE_SPRING),
-      withSpring(1, springs.gentle)
+      withTiming(0.94, { duration: 70 }),
+      withSpring(1, TACTILE_SPRING)
     );
     const cleanPrev = draftText.trim();
     if (!cleanPrev) {
@@ -224,6 +224,7 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
         variant="elevated"
         intensity={68}
         borderRadius={radii.sheet}
+        fill
         style={styles.sheetSurface}
         contentStyle={styles.sheetInner}
       >

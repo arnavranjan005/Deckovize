@@ -11,6 +11,7 @@ export interface GlassSurfaceProps {
   variant?: GlassVariant;
   intensity?: number;
   borderRadius?: number;
+  fill?: boolean;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   testID?: string;
@@ -35,6 +36,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
   variant = 'default',
   intensity = 52,
   borderRadius = radii.card,
+  fill = false,
   style,
   contentStyle,
   testID,
@@ -45,7 +47,6 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
     <View
       testID={testID}
       style={[
-        styles.outer,
         shadows.glass,
         {
           borderRadius,
@@ -54,50 +55,59 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
         style,
       ]}
     >
-      {!isAndroid ? (
-        <BlurView
-          intensity={intensity}
-          tint="light"
-          style={[StyleSheet.absoluteFill, { borderRadius }]}
-        />
-      ) : null}
-
-      <LinearGradient
-        colors={VARIANT_GRADIENTS[variant]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[
-          styles.gradientLayer,
-          { borderRadius },
-          contentStyle,
-        ]}
+      <View
+        testID={testID ? `${testID}-clip` : undefined}
+        style={[styles.innerClip, fill && styles.fillLayer, { borderRadius }]}
       >
-        <View
-          pointerEvents="none"
+        {!isAndroid ? (
+          <BlurView
+            intensity={intensity}
+            tint="light"
+            style={[StyleSheet.absoluteFill, { borderRadius }]}
+          />
+        ) : null}
+
+        <LinearGradient
+          colors={VARIANT_GRADIENTS[variant]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
           style={[
-            StyleSheet.absoluteFill,
-            styles.specularRim,
-            {
-              borderRadius,
-              borderColor:
-                variant === 'tealWash'
-                  ? 'rgba(140, 238, 242, 0.65)'
-                  : colors.glassBorder,
-            },
+            styles.gradientLayer,
+            fill && styles.fillLayer,
+            { borderRadius },
+            contentStyle,
           ]}
-        />
-        {children}
-      </LinearGradient>
+        >
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              styles.specularRim,
+              {
+                borderRadius,
+                borderColor:
+                  variant === 'tealWash'
+                    ? 'rgba(140, 238, 242, 0.65)'
+                    : colors.glassBorder,
+              },
+            ]}
+          />
+          {children}
+        </LinearGradient>
+      </View>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  outer: {
+  innerClip: {
     overflow: 'hidden',
   },
   gradientLayer: {
     overflow: 'hidden',
+  },
+  fillLayer: {
+    flex: 1,
   },
   specularRim: {
     borderWidth: 1,
