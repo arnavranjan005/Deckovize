@@ -240,4 +240,22 @@ describe('Voice-to-Journal cross-experience integration (Phases 2–4)', () => {
       )
     ).toBeTruthy();
   });
+
+  it('resets voiceState to idle when switching away during an active Tap-to-Talk flow', async () => {
+    jest.useFakeTimers();
+    try {
+      const { getByTestId, getByText } = await renderApp();
+
+      await fireEvent.press(getByTestId('voice-talk-button'));
+      expect(getByText('listening')).toBeTruthy();
+
+      await fireEvent.press(getByTestId('mode-tab-journal'));
+      expect(appStore.getState().voiceState).toBe('idle');
+
+      await fireEvent.press(getByTestId('mode-tab-voice'));
+      expect(getByText('idle')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

@@ -185,5 +185,22 @@ describe('CaptureDrawer (Phase 4 Integration)', () => {
 
     await fireEvent.press(getByTestId('scratch-note-delete-note-local-1'));
     expect(onRemoveScratchNote).toHaveBeenCalledWith('note-local-1');
+
+    // Capturing a user turn preserves role (isAiQuote = false), while assistant turns set isAiQuote = true
+    await fireEvent.press(getByTestId('capture-turn-chip-turn-2'));
+    await fireEvent.press(getByTestId('pin-to-journal-button'));
+    expect(onPinNote).toHaveBeenLastCalledWith(
+      'Keep it calm and porcelain',
+      false,
+      'turn-2'
+    );
+
+    await fireEvent.press(getByTestId('capture-turn-chip-turn-1'));
+    await fireEvent.press(getByTestId('pin-to-journal-button'));
+    expect(onPinNote).toHaveBeenLastCalledWith(
+      'Earlier atmospheric suggestion',
+      true,
+      'turn-1'
+    );
   });
 });

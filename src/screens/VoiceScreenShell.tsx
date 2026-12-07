@@ -75,6 +75,7 @@ export const VoiceScreenShell: React.FC = () => {
   const drawerProgress = useSharedValue(0);
   const talkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingExchangeRef = useRef<ConversationExchange | null>(null);
+  const isTalkFlowActiveRef = useRef(false);
 
   const clearTalkTimers = useCallback(() => {
     if (talkTimerRef.current) {
@@ -87,9 +88,13 @@ export const VoiceScreenShell: React.FC = () => {
     if (!isVoiceActive) {
       clearTalkTimers();
       pendingExchangeRef.current = null;
+      if (isTalkFlowActiveRef.current) {
+        isTalkFlowActiveRef.current = false;
+        setVoiceState('idle');
+      }
       setShowHistory(false);
     }
-  }, [isVoiceActive, clearTalkTimers]);
+  }, [isVoiceActive, clearTalkTimers, setVoiceState]);
 
   useEffect(() => {
     return () => {
@@ -108,6 +113,7 @@ export const VoiceScreenShell: React.FC = () => {
   const triggerThinkingToSpeaking = useCallback(() => {
     const exchange = pendingExchangeRef.current ?? consumeNextExchange();
     pendingExchangeRef.current = null;
+    isTalkFlowActiveRef.current = true;
     addConversationTurn('user', exchange.userText);
     setVoiceState('thinking');
 
@@ -115,6 +121,7 @@ export const VoiceScreenShell: React.FC = () => {
       addConversationTurn('assistant', exchange.assistantText);
       setVoiceState('speaking');
       talkTimerRef.current = setTimeout(() => {
+        isTalkFlowActiveRef.current = false;
         setVoiceState('idle');
         talkTimerRef.current = null;
       }, 3200);
@@ -126,6 +133,7 @@ export const VoiceScreenShell: React.FC = () => {
     setIsDemoAutoPlaying(false);
 
     if (voiceState === 'idle') {
+      isTalkFlowActiveRef.current = true;
       pendingExchangeRef.current = consumeNextExchange();
       setVoiceState('listening');
       talkTimerRef.current = setTimeout(() => {
@@ -139,6 +147,7 @@ export const VoiceScreenShell: React.FC = () => {
       return;
     }
 
+    isTalkFlowActiveRef.current = false;
     pendingExchangeRef.current = null;
     setVoiceState('idle');
   }, [
@@ -151,6 +160,7 @@ export const VoiceScreenShell: React.FC = () => {
 
   const handleCycleState = useCallback(() => {
     clearTalkTimers();
+    isTalkFlowActiveRef.current = false;
     pendingExchangeRef.current = null;
     const next = cycleVoiceState();
     if (next === 'speaking') {
@@ -161,6 +171,7 @@ export const VoiceScreenShell: React.FC = () => {
   const handleSelectState = useCallback(
     (next: VoiceState) => {
       clearTalkTimers();
+      isTalkFlowActiveRef.current = false;
       pendingExchangeRef.current = null;
       const prevState = voiceState;
       setVoiceState(next);
@@ -173,6 +184,7 @@ export const VoiceScreenShell: React.FC = () => {
 
   const handleToggleDemoAutoPlay = useCallback(() => {
     clearTalkTimers();
+    isTalkFlowActiveRef.current = false;
     pendingExchangeRef.current = null;
     setIsDemoAutoPlaying((v) => !v);
   }, [clearTalkTimers]);

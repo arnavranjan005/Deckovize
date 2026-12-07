@@ -73,9 +73,10 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
 }) => {
   const [detent, setDetent] = useState<DrawerDetent>('collapsed');
   const [draftText, setDraftText] = useState('');
-  const [capturedAiMeta, setCapturedAiMeta] = useState<{
+  const [capturedTurnMeta, setCapturedTurnMeta] = useState<{
     text: string;
     turnId?: string;
+    isAi: boolean;
   } | null>(null);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingNoteText, setEditingNoteText] = useState('');
@@ -170,7 +171,11 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     transform: [{ scale: chipPopScale.value }],
   }));
 
-  const handleCaptureTurnText = (turnText: string, turnId?: string) => {
+  const handleCaptureTurnText = (
+    turnText: string,
+    turnId?: string,
+    role: 'user' | 'assistant' = 'assistant'
+  ) => {
     const capturedText = turnText.trim();
     if (!capturedText) return;
     void triggerLightHaptic();
@@ -178,14 +183,19 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
       withTiming(0.94, { duration: 70 }),
       withSpring(1, TACTILE_SPRING)
     );
+    const isAiTurn = role === 'assistant';
     const cleanPrev = draftText.trim();
     if (!cleanPrev) {
       setDraftText(capturedText);
-      setCapturedAiMeta({ text: capturedText, turnId });
+      setCapturedTurnMeta({ text: capturedText, turnId, isAi: isAiTurn });
     } else if (!cleanPrev.includes(capturedText)) {
       const combined = `${cleanPrev}\n\n“${capturedText}”`;
       setDraftText(combined);
-      setCapturedAiMeta({ text: combined, turnId });
+      setCapturedTurnMeta({
+        text: combined,
+        turnId,
+        isAi: isAiTurn || (capturedTurnMeta?.isAi ?? false),
+      });
     }
     if (detent === 'collapsed') {
       snapToDetent('half', false);
@@ -193,7 +203,7 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
   };
 
   const handleCaptureAiThought = () => {
-    handleCaptureTurnText(latestAiText, latestAiTurnId);
+    handleCaptureTurnText(latestAiText, latestAiTurnId, 'assistant');
   };
 
   const handleSaveScratchOnly = () => {
@@ -202,7 +212,7 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     void triggerLightHaptic();
     onSaveScratchNote(trimmed);
     setDraftText('');
-    setCapturedAiMeta(null);
+    setCapturedTurnMeta(null);
   };
 
   const handlePinThought = () => {
@@ -211,17 +221,18 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     const textToPin = trimmedDraft || trimmedAi;
     if (!textToPin) return;
     const isUsingFallback = !trimmedDraft;
-    const matchesCapturedAi =
-      capturedAiMeta !== null && trimmedDraft === capturedAiMeta.text;
-    const isAiQuote = isUsingFallback || matchesCapturedAi;
+    const matchesCapturedTurn =
+      capturedTurnMeta !== null && trimmedDraft === capturedTurnMeta.text;
+    const isAiQuote =
+      isUsingFallback || (matchesCapturedTurn && capturedTurnMeta.isAi);
     const sourceTurnId = isUsingFallback
       ? latestAiTurnId
-      : matchesCapturedAi
-        ? capturedAiMeta.turnId
+      : matchesCapturedTurn
+        ? capturedTurnMeta.turnId
         : undefined;
     onPinNote(textToPin, isAiQuote, sourceTurnId);
     setDraftText('');
-    setCapturedAiMeta(null);
+    setCapturedTurnMeta(null);
   };
 
   const recentTurns = useMemo(
@@ -390,7 +401,7 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
                         testID={`capture-turn-chip-${turn.id}`}
                         accessibilityRole="button"
                         accessibilityLabel={`Capture ${turn.role} message`}
-                        onPress={() => handleCaptureTurnText(turn.text, turn.id)}
+                        onPress={() => handleCaptureTurnText(turn.text, turn.id, turn.role)}
                         style={[
                           styles.turnChip,
                           turn.role === 'assistant'
@@ -418,7 +429,7 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
                 value={draftText}
                 onChangeText={(val) => {
                   setDraftText(val);
-                  if (!val.trim()) setCapturedAiMeta(null);
+                  if (!val.trim()) setCapturedTurnMeta(null);
                 }}
                 placeholder="Jot a thought during voice mode…"
                 placeholderTextColor={colors.navyMuted}
