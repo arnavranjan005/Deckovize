@@ -1,0 +1,246 @@
+import { createStore, StoreApi, useStore } from 'zustand';
+import {
+  AppState,
+  AppStore,
+  AppTab,
+  CanvasItem,
+  ConversationTurn,
+  SaveSnippetOptions,
+  ScratchNote,
+  VoiceState,
+} from '../types/app';
+
+const VOICE_STATE_ORDER: VoiceState[] = ['idle', 'listening', 'thinking', 'speaking'];
+
+const INITIAL_CONVERSATION_TURNS: ConversationTurn[] = [
+  {
+    id: 'turn-seed-1',
+    role: 'assistant',
+    text: 'Good evening. Shall we tune the room toward soft morning mist or warm architectural amber?',
+    createdAt: '2026-12-06T09:00:00.000Z',
+  },
+  {
+    id: 'turn-seed-2',
+    role: 'user',
+    text: 'Keep it calm and airy—like porcelain light with icy teal reflections.',
+    createdAt: '2026-12-06T09:00:18.000Z',
+  },
+  {
+    id: 'turn-seed-3',
+    role: 'assistant',
+    text: 'Pinned that mood: pale alabaster light anchored in deep midnight navy and a quiet coastal glow.',
+    createdAt: '2026-12-06T09:00:32.000Z',
+  },
+];
+
+const INITIAL_CANVAS_ITEMS: CanvasItem[] = [
+  {
+    id: 'card-seed-quote',
+    type: 'quote',
+    x: 24,
+    y: 28,
+    width: 240,
+    rotation: -1.5,
+    zIndex: 1,
+    tint: 'teal',
+    content: '“Let the living room breathe like morning light over still water.”',
+    sourceTurnId: 'turn-seed-3',
+    createdAt: '2026-12-06T09:01:00.000Z',
+  },
+  {
+    id: 'card-seed-note',
+    type: 'text',
+    x: 168,
+    y: 196,
+    width: 210,
+    rotation: 1.8,
+    zIndex: 2,
+    tint: 'porcelain',
+    content: 'Pair linen textures with matte navy ceramics and frosted glass.',
+    createdAt: '2026-12-06T09:05:00.000Z',
+  },
+  {
+    id: 'card-seed-reflection',
+    type: 'text',
+    x: 36,
+    y: 340,
+    width: 230,
+    rotation: -0.8,
+    zIndex: 3,
+    tint: 'navy',
+    content: 'Evening cadence: lower brightness 20%, shift ambient halo toward sea-glass teal.',
+    createdAt: '2026-12-06T09:10:00.000Z',
+  },
+];
+
+let idSequence = 100;
+function nextId(prefix: string): string {
+  idSequence += 1;
+  return `${prefix}-${Date.now().toString(36)}-${idSequence}`;
+}
+
+function getInitialState(): AppState {
+  return {
+    activeTab: 'voice',
+    voiceState: 'idle',
+    conversationTurns: [...INITIAL_CONVERSATION_TURNS],
+    scratchNotes: [],
+    canvasItems: [...INITIAL_CANVAS_ITEMS],
+    unreadJournalCount: 0,
+    lastSavedToast: null,
+    showDesignKitPreview: false,
+  };
+}
+
+function computeNextCardPlacement(items: CanvasItem[]): {
+  x: number;
+  y: number;
+  rotation: number;
+  zIndex: number;
+} {
+  const maxZ = items.reduce((max, item) => Math.max(max, item.zIndex), 0);
+  const slot = items.length;
+  const x = 24 + (slot % 2) * 144;
+  const y = 32 + Math.floor(slot / 2) * 156;
+  const rotation = slot % 2 === 0 ? -1.2 : 1.4;
+  return {
+    x,
+    y,
+    rotation,
+    zIndex: maxZ + 1,
+  };
+}
+
+export function createAppStore(): StoreApi<AppStore> {
+  return createStore<AppStore>((set, get) => ({
+    ...getInitialState(),
+
+    setActiveTab: (tab: AppTab) => {
+      set((state) => ({
+        activeTab: tab,
+        unreadJournalCount: tab === 'journal' ? 0 : state.unreadJournalCount,
+      }));
+    },
+
+    setVoiceState: (voiceState: VoiceState) => {
+      set({ voiceState });
+    },
+
+    cycleVoiceState: () => {
+      const current = get().voiceState;
+      const idx = VOICE_STATE_ORDER.indexOf(current);
+      const next = VOICE_STATE_ORDER[(idx + 1) % VOICE_STATE_ORDER.length];
+      set({ voiceState: next });
+      return next;
+    },
+
+    addConversationTurn: (role, text) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return null;
+      }
+      const turn: ConversationTurn = {
+        id: nextId('turn'),
+        role,
+        text: trimmed,
+        createdAt: new Date().toISOString(),
+      };
+      set((state) => ({
+        conversationTurns: [...state.conversationTurns, turn],
+      }));
+      return turn;
+    },
+
+    addScratchNote: (text) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return null;
+      }
+      const note: ScratchNote = {
+        id: nextId('note'),
+        text: trimmed,
+        createdAt: new Date().toISOString(),
+      };
+      set((state) => ({
+        scratchNotes: [note, ...state.scratchNotes],
+      }));
+      return note;
+    },
+
+    saveSnippetToJournal: (text: string, options?: SaveSnippetOptions) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return null;
+      }
+
+      const state = get();
+      const placement = computeNextCardPlacement(state.canvasItems);
+      const item: CanvasItem = {
+        id: nextId('card'),
+        type: options?.type ?? 'quote',
+        tint: options?.tint ?? 'teal',
+        width: 244,
+        content: trimmed,
+        sourceTurnId: options?.sourceTurnId,
+        createdAt: new Date().toISOString(),
+        ...placement,
+      };
+
+      set((prev) => ({
+        canvasItems: [item, ...prev.canvasItems],
+        unreadJournalCount:
+          prev.activeTab === 'voice' ? prev.unreadJournalCount + 1 : 0,
+        lastSavedToast: {
+          id: nextId('toast'),
+          message: 'Pinned to Journal',
+        },
+      }));
+
+      return item;
+    },
+
+    updateCanvasItem: (id, patch) => {
+      set((state) => ({
+        canvasItems: state.canvasItems.map((item) =>
+          item.id === id ? { ...item, ...patch } : item
+        ),
+      }));
+    },
+
+    bringCanvasItemToFront: (id) => {
+      set((state) => {
+        const maxZ = state.canvasItems.reduce(
+          (max, item) => Math.max(max, item.zIndex),
+          0
+        );
+        return {
+          canvasItems: state.canvasItems.map((item) =>
+            item.id === id ? { ...item, zIndex: maxZ + 1 } : item
+          ),
+        };
+      });
+    },
+
+    clearJournalBadge: () => {
+      set({ unreadJournalCount: 0 });
+    },
+
+    dismissToast: () => {
+      set({ lastSavedToast: null });
+    },
+
+    setShowDesignKitPreview: (visible) => {
+      set({ showDesignKitPreview: visible });
+    },
+
+    resetStore: () => {
+      set(getInitialState());
+    },
+  }));
+}
+
+export const appStore = createAppStore();
+
+export function useAppStore<T>(selector: (state: AppStore) => T): T {
+  return useStore(appStore, selector);
+}
