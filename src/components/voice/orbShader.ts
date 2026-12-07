@@ -23,10 +23,10 @@ const TEAL_SOFT: readonly [number, number, number] = [0.549, 0.933, 0.949]; // #
 export const ORB_STATE_CONFIGS: Record<VoiceState, OrbStateParams> = {
   idle: {
     speed: 0.72,
-    wobble: 0.036,
-    lobes: 3.0,
+    wobble: 0.018,
+    lobes: 2.0,
     swirl: 0.24,
-    halo: 0.28,
+    halo: 0.32,
     levitateAmp: 2.5,
     coreColor: NAVY_DEEP,
     midColor: NAVY_MID,
@@ -34,11 +34,11 @@ export const ORB_STATE_CONFIGS: Record<VoiceState, OrbStateParams> = {
     haloColor: TEAL_SOFT,
   },
   listening: {
-    speed: 1.55,
-    wobble: 0.088,
-    lobes: 4.0,
-    swirl: 0.46,
-    halo: 0.50,
+    speed: 1.45,
+    wobble: 0.032,
+    lobes: 3.0,
+    swirl: 0.48,
+    halo: 0.52,
     levitateAmp: 3.5,
     coreColor: NAVY_DEEP,
     midColor: TEAL_DEEP,
@@ -46,22 +46,22 @@ export const ORB_STATE_CONFIGS: Record<VoiceState, OrbStateParams> = {
     haloColor: TEAL_GLOW,
   },
   thinking: {
-    speed: 2.15,
-    wobble: 0.064,
-    lobes: 5.0,
+    speed: 2.05,
+    wobble: 0.026,
+    lobes: 3.0,
     swirl: 0.96,
-    halo: 0.42,
-    levitateAmp: 6.5,
+    halo: 0.46,
+    levitateAmp: 6.0,
     coreColor: NAVY_MID,
     midColor: TEAL_DEEP,
     tealColor: TEAL_SOFT,
     haloColor: TEAL_SOFT,
   },
   speaking: {
-    speed: 1.85,
-    wobble: 0.132,
-    lobes: 6.0,
-    swirl: 0.58,
+    speed: 1.75,
+    wobble: 0.042,
+    lobes: 3.0,
+    swirl: 0.62,
     halo: 0.62,
     levitateAmp: 4.5,
     coreColor: NAVY_DEEP,
@@ -145,41 +145,45 @@ half4 main(float2 fragCoord) {
   float r = length(uv);
   float angle = atan(uv.y, uv.x);
 
-  // Organic multi-lobe harmonic deformation + FBM drift
-  float harmonic = sin(angle * u_lobes + t * 1.4) * cos(angle * (u_lobes - 1.0) - t * 0.9);
-  float fbmDisp = fbm(uv * 3.1 + float2(cos(t * 0.45), sin(t * 0.55)) * 1.2) - 0.5;
+  // Smooth organic globular liquid-wave deformation + FBM drift
+  float waveA = sin(angle * u_lobes + t * 1.15);
+  float waveB = cos(angle * max(2.0, u_lobes - 1.0) - t * 0.85);
+  float harmonic = waveA * 0.55 + waveB * 0.45;
+  float fbmDisp = fbm(uv * 2.6 + float2(cos(t * 0.42), sin(t * 0.52)) * 1.1) - 0.5;
 
   // Interactive press ripple deformation
   float2 rippleDelta = uv - u_rippleOrigin;
   float rippleDist = length(rippleDelta);
-  float rippleWave = sin(rippleDist * 24.0 - (1.0 - u_ripple) * 14.0) * exp(-rippleDist * 4.5) * u_ripple * 0.045;
+  float rippleWave = sin(rippleDist * 22.0 - (1.0 - u_ripple) * 13.0) * exp(-rippleDist * 5.0) * u_ripple * 0.032;
 
-  float ampBoost = 1.0 + u_amplitude * 0.48;
-  float baseRadius = 0.305 + sin(t * 0.85) * 0.012 + u_amplitude * 0.025;
-  float displacedRadius = baseRadius + (harmonic * u_wobble * 0.55 + fbmDisp * u_wobble * 0.9) * ampBoost + rippleWave;
+  float ampBoost = 1.0 + u_amplitude * 0.42;
+  float baseRadius = 0.245 + sin(t * 0.85) * 0.010 + u_amplitude * 0.020;
+  float displacedRadius = baseRadius + (harmonic * u_wobble * 0.65 + fbmDisp * u_wobble * 0.85) * ampBoost + rippleWave;
 
   float dist = r - displacedRadius;
 
-  // Smooth antialiasing & soft outer halo
-  float sphereMask = 1.0 - smoothstep(-0.014, 0.016, dist);
-  float haloFalloff = exp(-max(dist, 0.0) * (9.5 - u_halo * 5.0));
-  float haloAlpha = haloFalloff * (0.28 + u_halo * 0.38 + u_amplitude * 0.16) * (1.0 - sphereMask * 0.75);
+  // Smooth antialiasing & soft outer halo that fades strictly to 0 before canvas edge (no box clipping)
+  float sphereMask = 1.0 - smoothstep(-0.012, 0.014, dist);
+  float haloFalloff = exp(-max(dist, 0.0) * (15.5 - u_halo * 4.5));
+  float edgeFade = 1.0 - smoothstep(0.30, 0.47, r);
+  float haloAlpha = haloFalloff * edgeFade * (0.26 + u_halo * 0.34 + u_amplitude * 0.14) * (1.0 - sphereMask * 0.80);
 
   // Swirl internal plasma eddies inside the orb
-  float swirlAngle = angle + u_swirl * (1.8 - r * 3.2) * sin(t * 0.65 + r * 4.0);
-  float2 swirlUv = float2(cos(swirlAngle), sin(swirlAngle)) * r * 3.6 + float2(t * 0.32, -t * 0.28);
+  float swirlAngle = angle + u_swirl * (1.6 - r * 3.0) * sin(t * 0.65 + r * 4.2);
+  float2 swirlUv = float2(cos(swirlAngle), sin(swirlAngle)) * r * 4.0 + float2(t * 0.30, -t * 0.26);
   float eddy = fbm(swirlUv);
 
-  // Depth shading: deep navy core -> icy teal subsurface rim
-  float edgeRatio = clamp(r / max(displacedRadius, 0.001), 0.0, 1.0);
-  float3 interiorColor = mix(u_coreColor, u_midColor, smoothstep(0.15, 0.78, edgeRatio + (eddy - 0.5) * 0.38));
-  float rimGlow = pow(edgeRatio, 2.35) * (0.72 + u_amplitude * 0.35 + eddy * 0.3);
-  interiorColor = mix(interiorColor, u_tealColor, clamp(rimGlow, 0.0, 0.92));
+  // 3D depth shading: deep navy core slightly offset for lighting -> icy teal subsurface rim
+  float litDist = length(uv - float2(0.024, 0.032));
+  float edgeRatio = clamp(litDist / max(displacedRadius, 0.001), 0.0, 1.0);
+  float3 interiorColor = mix(u_coreColor, u_midColor, smoothstep(0.18, 0.76, edgeRatio + (eddy - 0.5) * 0.34));
+  float rimGlow = pow(clamp(r / max(displacedRadius, 0.001), 0.0, 1.0), 2.15) * (0.76 + u_amplitude * 0.34 + eddy * 0.28);
+  interiorColor = mix(interiorColor, u_tealColor, clamp(rimGlow, 0.0, 0.94));
 
   // Crisp upper-left glass specular highlight
-  float2 specOffset = uv - float2(-0.095, -0.105);
-  float specular = exp(-dot(specOffset, specOffset) * 34.0) * (0.36 + u_halo * 0.18);
-  interiorColor += float3(0.86, 0.97, 0.99) * specular;
+  float2 specOffset = uv - float2(-0.078, -0.086);
+  float specular = exp(-dot(specOffset, specOffset) * 52.0) * (0.42 + u_halo * 0.16);
+  interiorColor += float3(0.88, 0.98, 1.0) * specular;
 
   float totalAlpha = clamp(sphereMask + haloAlpha, 0.0, 1.0);
   float3 finalRgb = mix(u_haloColor, interiorColor, sphereMask);

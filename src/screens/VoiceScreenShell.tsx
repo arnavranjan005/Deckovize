@@ -109,7 +109,7 @@ export const VoiceScreenShell: React.FC = () => {
   };
 
   const isCompactViewport = stageHeight < 610;
-  const orbSize = isCompactViewport ? 172 : 210;
+  const orbSize = isCompactViewport ? 196 : 236;
 
   const badgeAnimatedStyle = useAnimatedStyle(() => {
     const progress = drawerProgress.value;
@@ -162,6 +162,7 @@ export const VoiceScreenShell: React.FC = () => {
               </Text>
             </View>
             <Text
+              key={`state-title-${voiceState}`}
               style={[
                 typography.editorialTitle,
                 styles.stateTitle,
@@ -226,11 +227,13 @@ const styles = StyleSheet.create({
     paddingBottom: 98,
   },
   orbRegion: {
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
   },
   metaStack: {
+    width: '100%',
     alignItems: 'center',
     gap: 4,
   },
@@ -258,6 +261,7 @@ const styles = StyleSheet.create({
     color: colors.navyPrimary,
   },
   stateTitle: {
+    width: '100%',
     color: colors.navyPrimary,
     textAlign: 'center',
     paddingHorizontal: spacing.sm,
@@ -267,6 +271,7 @@ const styles = StyleSheet.create({
     lineHeight: 34,
   },
   stateSubtitle: {
+    width: '100%',
     color: colors.navyMuted,
     textAlign: 'center',
     maxWidth: 320,

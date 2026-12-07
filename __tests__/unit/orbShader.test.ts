@@ -14,7 +14,7 @@ describe('orbShader (Phase 3 SkSL & Choreography Config)', () => {
       expect(cfg).toBeDefined();
       expect(cfg.speed).toBeGreaterThan(0);
       expect(cfg.wobble).toBeGreaterThan(0);
-      expect(cfg.lobes).toBeGreaterThanOrEqual(3);
+      expect(cfg.lobes).toBeGreaterThanOrEqual(2);
       expect(cfg.swirl).toBeGreaterThanOrEqual(0);
       expect(cfg.halo).toBeGreaterThan(0);
       expect(cfg.coreColor).toHaveLength(3);
