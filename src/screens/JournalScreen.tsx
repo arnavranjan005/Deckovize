@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   LayoutChangeEvent,
   Pressable,
@@ -28,12 +28,12 @@ import { JournalActionBar } from '../components/journal/JournalActionBar';
 import { ImagePickerSheet } from '../components/journal/ImagePickerSheet';
 import { MoodboardPreset } from '../components/journal/moodboardPresets';
 import {
-  CANVAS_BOARD_HEIGHT,
   CANVAS_BOARD_WIDTH,
   CANVAS_DEFAULT_ZOOM,
   CARD_TINT_ORDER,
   clampBoardPan,
   clampZoom,
+  computeBoardHeight,
   shouldContractFromPinch,
   shouldExpandFromPinch,
 } from '../components/journal/canvasGeometry';
@@ -57,6 +57,8 @@ export const JournalScreen: React.FC = () => {
   const [zoomPercent, setZoomPercent] = useState(100);
   const [viewport, setViewport] = useState({ width: 390, height: 640 });
 
+  const boardHeight = useMemo(() => computeBoardHeight(canvasItems), [canvasItems]);
+
   const boardTranslateX = useSharedValue(0);
   const boardTranslateY = useSharedValue(0);
   const boardScale = useSharedValue(CANVAS_DEFAULT_ZOOM);
@@ -64,6 +66,11 @@ export const JournalScreen: React.FC = () => {
   const panStartY = useSharedValue(0);
   const pinchStartScale = useSharedValue(CANVAS_DEFAULT_ZOOM);
   const viewportSV = useSharedValue({ width: 390, height: 640 });
+  const boardHeightSV = useSharedValue(boardHeight);
+
+  useEffect(() => {
+    boardHeightSV.value = boardHeight;
+  }, [boardHeight, boardHeightSV]);
 
   const syncZoomPercent = useCallback((scale: number) => {
     setZoomPercent(Math.round(scale * 100));
@@ -137,12 +144,13 @@ export const JournalScreen: React.FC = () => {
             panStartY.value + event.translationY,
             boardScale.value,
             viewportSV.value.width,
-            viewportSV.value.height
+            viewportSV.value.height,
+            boardHeightSV.value
           );
           boardTranslateX.value = clamped.x;
           boardTranslateY.value = clamped.y;
         }),
-    [journalMode, panStartX, panStartY, boardTranslateX, boardTranslateY, boardScale, viewportSV]
+    [journalMode, panStartX, panStartY, boardTranslateX, boardTranslateY, boardScale, viewportSV, boardHeightSV]
   );
 
   const boardPinchGesture = useMemo(
@@ -161,7 +169,8 @@ export const JournalScreen: React.FC = () => {
         })
         .onEnd((event) => {
           'worklet';
-          if (pinchStartScale.value <= 0.9 && shouldContractFromPinch(event.scale)) {
+          const combinedScale = clampZoom(pinchStartScale.value * event.scale);
+          if (shouldContractFromPinch(combinedScale)) {
             runOnJS(handleContractFromPinch)();
           }
         }),
@@ -190,7 +199,8 @@ export const JournalScreen: React.FC = () => {
       boardTranslateY.value,
       next,
       viewport.width,
-      viewport.height
+      viewport.height,
+      boardHeight
     );
     boardTranslateX.value = withSpring(clampedPan.x, springs.tactile);
     boardTranslateY.value = withSpring(clampedPan.y, springs.tactile);
@@ -346,14 +356,14 @@ export const JournalScreen: React.FC = () => {
                   styles.canvasBoard,
                   {
                     width: CANVAS_BOARD_WIDTH,
-                    height: CANVAS_BOARD_HEIGHT,
+                    height: boardHeight,
                   },
                   boardAnimatedStyle,
                 ]}
               >
                 <DottedCanvasGrid
                   width={CANVAS_BOARD_WIDTH}
-                  height={CANVAS_BOARD_HEIGHT}
+                  height={boardHeight}
                 />
 
                 <Pressable
@@ -368,6 +378,7 @@ export const JournalScreen: React.FC = () => {
                     item={item}
                     isExpanded
                     boardZoom={boardScale}
+                    boardHeight={boardHeight}
                     isSelected={selectedCardId === item.id}
                     onSelect={setSelectedCardId}
                     onBringToFront={bringCanvasItemToFront}

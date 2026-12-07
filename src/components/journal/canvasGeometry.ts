@@ -20,16 +20,26 @@ export function clampZoom(scale: number): number {
   return Math.max(CANVAS_MIN_ZOOM, Math.min(CANVAS_MAX_ZOOM, scale));
 }
 
+export function computeBoardHeight(items: CanvasItem[]): number {
+  const maxBottom = items.reduce((max, item) => {
+    const heightGuess = item.type === 'image' ? 240 : 220;
+    return Math.max(max, item.y + heightGuess);
+  }, 0);
+  return Math.max(CANVAS_BOARD_HEIGHT, Math.ceil(maxBottom + 240));
+}
+
 export function clampCardPosition(
   x: number,
   y: number,
-  cardWidth = 244
+  cardWidth = 244,
+  boardHeight = CANVAS_BOARD_HEIGHT
 ): { x: number; y: number } {
   'worklet';
   const minX = 12;
   const minY = 12;
+  const safeBoardHeight = Math.max(CANVAS_BOARD_HEIGHT, boardHeight);
   const maxX = Math.max(minX, CANVAS_BOARD_WIDTH - cardWidth - 16);
-  const maxY = Math.max(minY, CANVAS_BOARD_HEIGHT - 160);
+  const maxY = Math.max(minY, safeBoardHeight - 160);
   return {
     x: Math.round(Math.max(minX, Math.min(maxX, x))),
     y: Math.round(Math.max(minY, Math.min(maxY, y))),
@@ -41,12 +51,14 @@ export function clampBoardPan(
   ty: number,
   zoom: number,
   viewportWidth: number,
-  viewportHeight: number
+  viewportHeight: number,
+  boardHeight = CANVAS_BOARD_HEIGHT
 ): { x: number; y: number } {
   'worklet';
   const safeZoom = clampZoom(zoom);
+  const safeBoardHeight = Math.max(CANVAS_BOARD_HEIGHT, boardHeight);
   const scaledW = CANVAS_BOARD_WIDTH * safeZoom;
-  const scaledH = CANVAS_BOARD_HEIGHT * safeZoom;
+  const scaledH = safeBoardHeight * safeZoom;
 
   const minX = Math.min(0, viewportWidth - scaledW - 32);
   const minY = Math.min(0, viewportHeight - scaledH - 32);
@@ -93,8 +105,12 @@ export function computeTidyPositions(
   items: CanvasItem[],
   boardOriginX = 24
 ): Array<{ id: string; x: number; y: number; rotation: number; zIndex: number }> {
-  const columnWidth = 264;
-  const columnGap = 20;
+  const maxPresetWidth = CARD_WIDTH_PRESETS[CARD_WIDTH_PRESETS.length - 1];
+  const columnWidth = Math.max(
+    maxPresetWidth,
+    ...items.map((item) => item.width)
+  );
+  const columnGap = 24;
   const rowGap = 22;
   const colHeights = [28, 28];
 

@@ -1,4 +1,5 @@
 import { createAppStore } from '../../src/store/appStore';
+import { computeBoardHeight } from '../../src/components/journal/canvasGeometry';
 
 describe('appStore (Phase 2 Shared State)', () => {
   it('cycles voiceState sequentially across all 4 states', () => {
@@ -111,10 +112,27 @@ describe('appStore (Phase 2 Shared State)', () => {
     store.getState().tidyCanvasItems(24);
 
     const tidied = store.getState().canvasItems.find((i) => i.id === textCard!.id);
-    expect(tidied?.x).toBe(308);
+    expect(tidied?.x).toBe(348);
     expect(tidied?.tint).toBe('teal');
 
     store.getState().removeCanvasItem(imageCard!.id);
     expect(store.getState().canvasItems.some((i) => i.id === imageCard!.id)).toBe(false);
+  });
+
+  it('keeps generated fallback cards inside dynamic board bounds even past 20 cards', () => {
+    const store = createAppStore();
+    for (let i = 0; i < 20; i++) {
+      store.getState().addCanvasCard({
+        type: 'text',
+        content: `Generated note ${i}`,
+      });
+    }
+    const items = store.getState().canvasItems;
+    const boardHeight = computeBoardHeight(items);
+    for (const item of items) {
+      expect(item.x).toBeGreaterThanOrEqual(12);
+      expect(item.x + item.width).toBeLessThanOrEqual(1200);
+      expect(item.y).toBeLessThanOrEqual(boardHeight - 160);
+    }
   });
 });

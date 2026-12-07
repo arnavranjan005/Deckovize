@@ -11,7 +11,11 @@ import {
   ScratchNote,
   VoiceState,
 } from '../types/app';
-import { clampCardPosition, computeTidyPositions } from '../components/journal/canvasGeometry';
+import {
+  clampCardPosition,
+  computeBoardHeight,
+  computeTidyPositions,
+} from '../components/journal/canvasGeometry';
 
 const VOICE_STATE_ORDER: VoiceState[] = ['idle', 'listening', 'thinking', 'speaking'];
 
@@ -127,7 +131,10 @@ function getInitialState(): AppState {
   };
 }
 
-function computeNextCardPlacement(items: CanvasItem[]): {
+function computeNextCardPlacement(
+  items: CanvasItem[],
+  cardWidth = 244
+): {
   x: number;
   y: number;
   rotation: number;
@@ -135,12 +142,14 @@ function computeNextCardPlacement(items: CanvasItem[]): {
 } {
   const maxZ = items.reduce((max, item) => Math.max(max, item.zIndex), 0);
   const slot = items.length;
-  const x = 24 + (slot % 2) * 284;
-  const y = 28 + Math.floor(slot / 2) * 220;
+  const rawX = 24 + (slot % 2) * 324;
+  const rawY = 28 + Math.floor(slot / 2) * 220;
+  const nextBoardHeight = Math.max(computeBoardHeight(items), rawY + 320);
+  const clamped = clampCardPosition(rawX, rawY, cardWidth, nextBoardHeight);
   const rotation = slot % 2 === 0 ? -0.9 : 1.1;
   return {
-    x,
-    y,
+    x: clamped.x,
+    y: clamped.y,
     rotation,
     zIndex: maxZ + 1,
   };
@@ -309,11 +318,15 @@ export function createAppStore(): StoreApi<AppStore> {
       }
 
       const state = get();
-      const placement = computeNextCardPlacement(state.canvasItems);
       const width = input.width ?? 244;
+      const placement = computeNextCardPlacement(state.canvasItems, width);
+      const boardHeight = Math.max(
+        computeBoardHeight(state.canvasItems),
+        (typeof input.y === 'number' ? input.y : placement.y) + 320
+      );
       const pos =
         typeof input.x === 'number' && typeof input.y === 'number'
-          ? clampCardPosition(input.x, input.y, width)
+          ? clampCardPosition(input.x, input.y, width, boardHeight)
           : { x: placement.x, y: placement.y };
 
       const item: CanvasItem = {

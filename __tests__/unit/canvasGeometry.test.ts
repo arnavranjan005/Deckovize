@@ -4,6 +4,7 @@ import {
   clampBoardPan,
   clampCardPosition,
   clampZoom,
+  computeBoardHeight,
   computeTidyPositions,
   cycleCardTint,
   cycleCardWidth,
@@ -96,9 +97,40 @@ describe('canvasGeometry (Phase 5 spatial canvas math)', () => {
     const placements = computeTidyPositions(items, 24);
     expect(placements).toHaveLength(3);
     expect(placements[0].x).toBe(24);
-    expect(placements[1].x).toBeGreaterThan(placements[0].x);
+    expect(placements[1].x).toBeGreaterThanOrEqual(placements[0].x + 300);
     expect(placements[2].y).toBeGreaterThan(placements[0].y);
     expect(placements.map((p) => p.zIndex)).toEqual([1, 2, 3]);
+  });
+
+  it('spaces adjacent Tidy columns without overlap even for max-width 300px cards', () => {
+    const wideItems: CanvasItem[] = [
+      {
+        id: 'w1',
+        type: 'text',
+        x: 0,
+        y: 0,
+        width: 300,
+        rotation: 0,
+        zIndex: 1,
+        tint: 'porcelain',
+        content: 'Wide card 1',
+        createdAt: '2026-12-07T00:00:00Z',
+      },
+      {
+        id: 'w2',
+        type: 'text',
+        x: 0,
+        y: 0,
+        width: 300,
+        rotation: 0,
+        zIndex: 2,
+        tint: 'navy',
+        content: 'Wide card 2',
+        createdAt: '2026-12-07T00:01:00Z',
+      },
+    ];
+    const placements = computeTidyPositions(wideItems, 24);
+    expect(placements[1].x - placements[0].x).toBeGreaterThanOrEqual(324);
   });
 
   it('evaluates pinch thresholds for expanding and contracting mode', () => {
@@ -106,5 +138,27 @@ describe('canvasGeometry (Phase 5 spatial canvas math)', () => {
     expect(shouldExpandFromPinch(1.22)).toBe(true);
     expect(shouldContractFromPinch(0.9)).toBe(false);
     expect(shouldContractFromPinch(0.74)).toBe(true);
+    expect(shouldContractFromPinch(clampZoom(1.0 * 0.74))).toBe(true);
+  });
+
+  it('expands board height dynamically for large card collections so pan reaches all cards', () => {
+    const manyItems: CanvasItem[] = Array.from({ length: 22 }, (_, i) => ({
+      id: `item-${i}`,
+      type: 'text',
+      x: 24 + (i % 2) * 284,
+      y: 28 + Math.floor(i / 2) * 220,
+      width: 244,
+      rotation: 0,
+      zIndex: i + 1,
+      tint: 'porcelain',
+      content: `Card ${i}`,
+      createdAt: '2026-12-07T00:00:00Z',
+    }));
+
+    const boardHeight = computeBoardHeight(manyItems);
+    expect(boardHeight).toBeGreaterThan(2400);
+
+    const farPan = clampBoardPan(0, -3000, 1.0, 390, 640, boardHeight);
+    expect(farPan.y).toBeLessThan(-1800);
   });
 });

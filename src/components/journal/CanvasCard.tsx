@@ -21,6 +21,7 @@ import { fontFamilies, typography } from '../../theme/typography';
 import { triggerLightHaptic } from '../../utils/haptics';
 import { GlassSurface, GlassVariant } from '../ui/GlassSurface';
 import {
+  CANVAS_BOARD_HEIGHT,
   clampCardPosition,
   cycleCardTint,
   cycleCardWidth,
@@ -50,6 +51,7 @@ export interface CanvasCardProps {
   item: CanvasItem;
   isExpanded: boolean;
   boardZoom: SharedValue<number>;
+  boardHeight?: number;
   isSelected: boolean;
   onSelect: (id: string | null) => void;
   onBringToFront: (id: string) => void;
@@ -61,6 +63,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
   item,
   isExpanded,
   boardZoom,
+  boardHeight = CANVAS_BOARD_HEIGHT,
   isSelected,
   onSelect,
   onBringToFront,
@@ -80,14 +83,16 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
   const originX = useSharedValue(item.x);
   const originY = useSharedValue(item.y);
   const cardWidthSV = useSharedValue(item.width);
+  const boardHeightSV = useSharedValue(boardHeight);
 
   useEffect(() => {
     originX.value = item.x;
     originY.value = item.y;
     cardWidthSV.value = item.width;
+    boardHeightSV.value = boardHeight;
     dragX.value = 0;
     dragY.value = 0;
-  }, [item.x, item.y, item.width, originX, originY, cardWidthSV, dragX, dragY]);
+  }, [item.x, item.y, item.width, boardHeight, originX, originY, cardWidthSV, boardHeightSV, dragX, dragY]);
 
   useEffect(() => {
     if (!isEditing) {
@@ -133,7 +138,8 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
           const clamped = clampCardPosition(
             originX.value + dragX.value,
             originY.value + dragY.value,
-            cardWidthSV.value
+            cardWidthSV.value,
+            boardHeightSV.value
           );
           dragX.value = 0;
           dragY.value = 0;
@@ -163,6 +169,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
       originX,
       originY,
       cardWidthSV,
+      boardHeightSV,
       handleDragStart,
       handleDragEnd,
     ]
@@ -223,7 +230,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = ({
   const handleCycleSize = () => {
     void triggerLightHaptic();
     const nextWidth = cycleCardWidth(item.width);
-    const clamped = clampCardPosition(item.x, item.y, nextWidth);
+    const clamped = clampCardPosition(item.x, item.y, nextWidth, boardHeight);
     onUpdateItem(item.id, { width: nextWidth, ...clamped });
   };
 
