@@ -1,4 +1,5 @@
 import { createAppStore } from '../../src/store/appStore';
+import { computeBoardHeight, estimateCardHeight } from '../../src/components/journal/canvasGeometry';
 
 describe('appStore (Phase 2 Shared State)', () => {
   it('cycles voiceState sequentially across all 4 states', () => {
@@ -71,10 +72,96 @@ describe('appStore (Phase 2 Shared State)', () => {
     expect(updated?.zIndex).toBeGreaterThan(maxZ);
 
     store.getState().setActiveTab('journal');
+    store.getState().setJournalMode('expanded');
     store.getState().setVoiceState('speaking');
     store.getState().resetStore();
 
     expect(store.getState().activeTab).toBe('voice');
+    expect(store.getState().journalMode).toBe('compact');
     expect(store.getState().voiceState).toBe('idle');
+  });
+
+  it('supports Phase 5 journal mode toggling, adding/updating/removing cards, and tidying layout', () => {
+    const store = createAppStore();
+    expect(store.getState().journalMode).toBe('compact');
+    expect(store.getState().toggleJournalMode()).toBe('expanded');
+    expect(store.getState().journalMode).toBe('expanded');
+
+    // Rejects invalid empty text or image without source
+    expect(store.getState().addCanvasCard({ type: 'text', content: '   ' })).toBeNull();
+    expect(store.getState().addCanvasCard({ type: 'image', content: 'Empty' })).toBeNull();
+
+    const textCard = store.getState().addCanvasCard({
+      type: 'text',
+      tint: 'navy',
+      content: 'Evening alabaster study',
+    });
+    const imageCard = store.getState().addCanvasCard({
+      type: 'image',
+      tint: 'teal',
+      presetId: 'seaglass-horizon',
+      content: 'Sea-Glass Horizon',
+      caption: 'Sea-glass light',
+    });
+
+    expect(textCard).not.toBeNull();
+    expect(imageCard).not.toBeNull();
+    expect(imageCard?.type).toBe('image');
+
+    store.getState().updateCanvasItem(textCard!.id, { x: 640, y: 720, tint: 'teal' });
+    store.getState().tidyCanvasItems(24);
+
+    const tidied = store.getState().canvasItems.find((i) => i.id === textCard!.id);
+    expect(tidied?.x).toBe(348);
+    expect(tidied?.tint).toBe('teal');
+
+    store.getState().removeCanvasItem(imageCard!.id);
+    expect(store.getState().canvasItems.some((i) => i.id === imageCard!.id)).toBe(false);
+  });
+
+  it('keeps generated fallback cards inside dynamic board bounds even past 20 cards', () => {
+    const store = createAppStore();
+    for (let i = 0; i < 20; i++) {
+      store.getState().addCanvasCard({
+        type: 'text',
+        content: `Generated note ${i}`,
+      });
+    }
+    const items = store.getState().canvasItems;
+    const boardHeight = computeBoardHeight(items);
+    for (const item of items) {
+      expect(item.x).toBeGreaterThanOrEqual(12);
+      expect(item.x + item.width).toBeLessThanOrEqual(1200);
+      expect(item.y).toBeLessThanOrEqual(boardHeight - 160);
+    }
+  });
+
+  it('picks an unoccupied slot after deleting a non-last card so newly added cards never cover existing ones', () => {
+    const store = createAppStore();
+    const fifth = store.getState().addCanvasCard({
+      type: 'text',
+      content: 'Fifth card',
+    });
+    expect(fifth).not.toBeNull();
+
+    // Delete an earlier seeded card instead of the fifth card
+    store.getState().removeCanvasItem('card-seed-note');
+
+    const sixth = store.getState().addCanvasCard({
+      type: 'text',
+      content: 'Sixth card after deleting earlier note',
+    });
+    expect(sixth).not.toBeNull();
+
+    const remaining = store.getState().canvasItems.filter((i) => i.id !== sixth!.id);
+    const sixthHeight = estimateCardHeight(sixth!);
+    for (const existing of remaining) {
+      const existingHeight = estimateCardHeight(existing);
+      const xOverlap =
+        sixth!.x < existing.x + existing.width && sixth!.x + sixth!.width > existing.x;
+      const yOverlap =
+        sixth!.y < existing.y + existingHeight && sixth!.y + sixthHeight > existing.y;
+      expect(xOverlap && yOverlap).toBe(false);
+    }
   });
 });

@@ -120,14 +120,14 @@
 
 **Objectives:** Build a spatial creative workspace—part journal, part moodboard, part daily pad—that can expand and contract.
 
-- [ ] **Expand / Contract Workspace Architecture (`src/screens/JournalScreen.tsx`):**
+- [x] **Expand / Contract Workspace Architecture (`src/screens/JournalScreen.tsx`):**
   - **Compact / Daily Pad Mode:** Structured, calm vertical/grid view showing today's date, editorial serif reflection header, and neatly arranged glass cards—easy to read and scroll.
   - **Expanded Spatial Canvas Mode:** Toggle button (or pinch-out gesture) smoothly transitions cards into a **freeform 2D multimodal board** with pan & pinch-to-zoom (`Gesture.Simultaneous(Pan, Pinch)`) and subtle dotted paper/glass grid background.
-- [ ] **Interactive Multimodal Cards (`src/components/journal/CanvasCard.tsx`):**
+- [x] **Interactive Multimodal Cards (`src/components/journal/CanvasCard.tsx`):**
   - **Text / Journal Note Cards:** Tap to edit inline, change card tint (warm porcelain, frosted navy tint, icy teal wash), or adjust size.
   - **Image / Moodboard Cards:** Rounded corners, soft elevation shadow, optional caption strip. Add new images via `expo-image-picker` or curated built-in moodboard presets (useful during demo recording).
   - **Voice Snippet Cards:** Distinct subtle icy-teal quote badge showing items saved directly from Voice Mode.
-- [ ] **Tactile Manipulation:**
+- [x] **Tactile Manipulation:**
   - Drag any card freely on the expanded board (`Gesture.Pan()`), lifting it with animated `scale: 1.04`, deeper drop shadow, `zIndex` bump, and subtle haptic feedback on pickup/drop.
   - Quick floating action bar (`+ Note`, `+ Image`, `Expand / Contract`, `Tidy Layout`).
 
