@@ -65,4 +65,20 @@ describe('Voice-to-Journal cross-experience integration', () => {
     expect(queryByTestId('design-system-preview')).toBeNull();
     expect(getByTestId('voice-screen-shell')).toBeTruthy();
   });
+
+  it('renders ModeSwitcher and UI Kit button cleanly on 320px narrow viewports', async () => {
+    const narrowMetrics = {
+      frame: { x: 0, y: 0, width: 320, height: 568 },
+      insets: { top: 20, left: 0, right: 0, bottom: 0 },
+    };
+
+    const { getByTestId } = await render(
+      <SafeAreaProvider initialMetrics={narrowMetrics}>
+        <AppShell />
+      </SafeAreaProvider>
+    );
+
+    expect(getByTestId('mode-switcher')).toBeTruthy();
+    expect(getByTestId('open-ui-kit-button')).toBeTruthy();
+  });
 });

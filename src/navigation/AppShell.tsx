@@ -163,10 +163,13 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   topBarSpacer: {
-    width: 56,
+    flexGrow: 0,
+    flexShrink: 1,
+    flexBasis: 48,
+    minWidth: 0,
   },
   kitPill: {
-    minWidth: 56,
+    flexShrink: 0,
     alignItems: 'center',
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: 6,

@@ -31,7 +31,7 @@ export const ModeSwitcher: React.FC<ModeSwitcherProps> = ({
   onSelectTab,
   testID = 'mode-switcher',
 }) => {
-  const [trackWidth, setTrackWidth] = useState(216);
+  const [trackWidth, setTrackWidth] = useState(196);
   const indicatorX = useSharedValue(activeTab === 'voice' ? 0 : 1);
   const badgePulse = useSharedValue(1);
 
@@ -47,7 +47,7 @@ export const ModeSwitcher: React.FC<ModeSwitcherProps> = ({
     }
   }, [unreadJournalCount, badgePulse]);
 
-  const segmentWidth = Math.max((trackWidth - 8) / 2, 96);
+  const segmentWidth = Math.max((trackWidth - 8) / 2, 76);
 
   const pillAnimatedStyle = useAnimatedStyle(() => ({
     width: segmentWidth,
@@ -126,8 +126,9 @@ export const ModeSwitcher: React.FC<ModeSwitcherProps> = ({
 const styles = StyleSheet.create({
   wrapper: {
     alignSelf: 'center',
-    minWidth: 208,
-    maxWidth: 236,
+    flexShrink: 1,
+    minWidth: 168,
+    maxWidth: 232,
   },
   glassContent: {
     padding: 4,
@@ -148,11 +149,11 @@ const styles = StyleSheet.create({
   segment: {
     flex: 1,
     minHeight: 38,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.sm + 2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 5,
     zIndex: 1,
   },
   activeLabel: {
