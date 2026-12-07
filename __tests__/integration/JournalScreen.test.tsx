@@ -207,4 +207,25 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     await fireEvent.press(getByTestId('journal-add-image-button'));
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(4);
   });
+
+  it('refreshes journal-date-label automatically when crossing local midnight', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(new Date(2026, 11, 7, 23, 59, 58, 0));
+      const { getByTestId } = await renderJournal();
+      expect(getByTestId('journal-date-label').props.children).toBe(
+        'Monday Reflection · Living Board'
+      );
+
+      await act(async () => {
+        jest.advanceTimersByTime(3000);
+      });
+
+      expect(getByTestId('journal-date-label').props.children).toBe(
+        'Tuesday Reflection · Living Board'
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AppState,
   Keyboard,
   KeyboardAvoidingView,
   LayoutChangeEvent,
@@ -43,6 +44,7 @@ import {
 } from '../components/journal/canvasGeometry';
 
 export const JournalScreen: React.FC = () => {
+  const activeTab = useAppStore((s) => s.activeTab);
   const canvasItems = useAppStore((s) => s.canvasItems);
   const journalMode = useAppStore((s) => s.journalMode);
   const setJournalMode = useAppStore((s) => s.setJournalMode);
@@ -265,7 +267,56 @@ export const JournalScreen: React.FC = () => {
     setShowImagePicker(true);
   }, []);
 
-  const journalDateLabel = useMemo(() => formatJournalDateLabel(), []);
+  const [journalDateLabel, setJournalDateLabel] = useState(() =>
+    formatJournalDateLabel()
+  );
+
+  useEffect(() => {
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const syncDateLabel = () => {
+      const next = formatJournalDateLabel();
+      setJournalDateLabel((prev) => (prev === next ? prev : next));
+    };
+
+    const scheduleMidnightRefresh = () => {
+      if (midnightTimer) {
+        clearTimeout(midnightTimer);
+      }
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        0,
+        50
+      );
+      const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      midnightTimer = setTimeout(() => {
+        syncDateLabel();
+        scheduleMidnightRefresh();
+      }, delayMs);
+    };
+
+    syncDateLabel();
+    scheduleMidnightRefresh();
+
+    const appStateSub = AppState.addEventListener?.('change', (nextState) => {
+      if (nextState === 'active') {
+        syncDateLabel();
+        scheduleMidnightRefresh();
+      }
+    });
+
+    return () => {
+      if (midnightTimer) {
+        clearTimeout(midnightTimer);
+      }
+      appStateSub?.remove?.();
+    };
+  }, [activeTab]);
 
   const handleFocusEditedCard = useCallback(
     (item: CanvasItem) => {
