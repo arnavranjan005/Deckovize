@@ -2,13 +2,14 @@
 
 Tactile light-mode glassmorphic prototype built with **Expo (React Native + Web + Android)** around two connected experiences: **Voice-Mode AI (Vizzy)** and an **Expandable Multimodal Digital Journal**.
 
-## Current Status (Phases 0–4)
+## Current Status (Phases 0–5)
 
 - **Phase 0:** Expo TypeScript workspace, brand audit (`docs/BRAND_AUDIT.md`), Jest + RNTL test suite, Playwright E2E spec, and GitHub Actions CI/Release pipeline.
 - **Phase 1:** Light-mode porcelain/navy/icy-teal design system (`src/theme/tokens.ts`, `src/theme/typography.ts`) and primitives (`GlassSurface`, `TactileButton`, `AmbientBackdrop`) + in-app **UI Kit** preview.
 - **Phase 2:** Shared Zustand store (`src/store/appStore.ts`), floating `ModeSwitcher` with unread badge pulse, and live Voice-to-Journal pinning flow.
 - **Phase 3:** Living Skia GLSL `GlobularOrb` (`src/components/voice/GlobularOrb.tsx`, `orbShader.ts`) with 4-state choreography (`idle`, `listening`, `thinking`, `speaking`), touch ripple + haptics, `TranscriptPill`, and `VoiceControlsBar`.
 - **Phase 4:** Gesture-driven 3-detent `CaptureDrawer` (`collapsed`, `half` Co-Pilot mode, `expanded` notebook) with linked orb resize/lift, `"Capture last AI thought"` chip, and atomic Voice-to-Journal pinning.
+- **Phase 5:** Expandable Multimodal Digital Journal (`src/screens/JournalScreen.tsx`, `CanvasCard.tsx`, `ImagePickerSheet.tsx`, `JournalActionBar.tsx`) with Compact Daily Pad ↔ Expanded Spatial Canvas (`Pan` + `Pinch` zoom, dotted grid), freeform card dragging & `zIndex` lift, inline editing/tint/size controls, curated & `expo-image-picker` moodboard cards, and `Tidy` layout.
 
 ## Local Lightweight Verification
 
@@ -29,6 +30,6 @@ npx playwright test
 
 GitHub Actions ([.github/workflows/ci-release.yml](.github/workflows/ci-release.yml)) runs on pushes to `main` (and `workflow_dispatch`):
 1. TypeScript check & Jest unit/integration tests
-2. Expo Web bundle export + Playwright E2E user story verification (`e2e/phase0_1_2.spec.ts`, `e2e/phase3_4.spec.ts`)
+2. Expo Web bundle export + Playwright E2E user story verification (`e2e/phase0_1_2.spec.ts`, `e2e/phase3_4.spec.ts`, `e2e/phase5.spec.ts`)
 
 *(Android APK build and GitHub Release jobs are currently commented out in [.github/workflows/ci-release.yml](.github/workflows/ci-release.yml); mobile testing uses **Expo Go**.)*

@@ -71,10 +71,50 @@ describe('appStore (Phase 2 Shared State)', () => {
     expect(updated?.zIndex).toBeGreaterThan(maxZ);
 
     store.getState().setActiveTab('journal');
+    store.getState().setJournalMode('expanded');
     store.getState().setVoiceState('speaking');
     store.getState().resetStore();
 
     expect(store.getState().activeTab).toBe('voice');
+    expect(store.getState().journalMode).toBe('compact');
     expect(store.getState().voiceState).toBe('idle');
+  });
+
+  it('supports Phase 5 journal mode toggling, adding/updating/removing cards, and tidying layout', () => {
+    const store = createAppStore();
+    expect(store.getState().journalMode).toBe('compact');
+    expect(store.getState().toggleJournalMode()).toBe('expanded');
+    expect(store.getState().journalMode).toBe('expanded');
+
+    // Rejects invalid empty text or image without source
+    expect(store.getState().addCanvasCard({ type: 'text', content: '   ' })).toBeNull();
+    expect(store.getState().addCanvasCard({ type: 'image', content: 'Empty' })).toBeNull();
+
+    const textCard = store.getState().addCanvasCard({
+      type: 'text',
+      tint: 'navy',
+      content: 'Evening alabaster study',
+    });
+    const imageCard = store.getState().addCanvasCard({
+      type: 'image',
+      tint: 'teal',
+      presetId: 'seaglass-horizon',
+      content: 'Sea-Glass Horizon',
+      caption: 'Sea-glass light',
+    });
+
+    expect(textCard).not.toBeNull();
+    expect(imageCard).not.toBeNull();
+    expect(imageCard?.type).toBe('image');
+
+    store.getState().updateCanvasItem(textCard!.id, { x: 640, y: 720, tint: 'teal' });
+    store.getState().tidyCanvasItems(24);
+
+    const tidied = store.getState().canvasItems.find((i) => i.id === textCard!.id);
+    expect(tidied?.x).toBe(308);
+    expect(tidied?.tint).toBe('teal');
+
+    store.getState().removeCanvasItem(imageCard!.id);
+    expect(store.getState().canvasItems.some((i) => i.id === imageCard!.id)).toBe(false);
   });
 });

@@ -1,0 +1,550 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  runOnJS,
+  SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+import { CanvasCardTint, CanvasItem } from '../../types/app';
+import { colors, radii, shadows, spacing, springs } from '../../theme/tokens';
+import { fontFamilies, typography } from '../../theme/typography';
+import { triggerLightHaptic } from '../../utils/haptics';
+import { GlassSurface, GlassVariant } from '../ui/GlassSurface';
+import {
+  clampCardPosition,
+  cycleCardTint,
+  cycleCardWidth,
+  getCardSizeLabel,
+} from './canvasGeometry';
+import { resolveCardImageSource } from './moodboardPresets';
+
+const TINT_TO_GLASS: Record<CanvasCardTint, GlassVariant> = {
+  porcelain: 'elevated',
+  navy: 'navyTint',
+  teal: 'tealWash',
+};
+
+const TINT_LABELS: Record<CanvasCardTint, string> = {
+  porcelain: 'Porcelain',
+  navy: 'Navy',
+  teal: 'Icy Teal',
+};
+
+const TYPE_LABELS: Record<CanvasItem['type'], string> = {
+  quote: 'Voice Insight',
+  image: 'Moodboard',
+  text: 'Journal Note',
+};
+
+export interface CanvasCardProps {
+  item: CanvasItem;
+  isExpanded: boolean;
+  boardZoom: SharedValue<number>;
+  isSelected: boolean;
+  onSelect: (id: string | null) => void;
+  onBringToFront: (id: string) => void;
+  onUpdateItem: (id: string, patch: Partial<CanvasItem>) => void;
+  onRemoveItem: (id: string) => void;
+}
+
+export const CanvasCard: React.FC<CanvasCardProps> = ({
+  item,
+  isExpanded,
+  boardZoom,
+  isSelected,
+  onSelect,
+  onBringToFront,
+  onUpdateItem,
+  onRemoveItem,
+}) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftText, setDraftText] = useState(
+    item.type === 'image' ? (item.caption ?? item.content) : item.content
+  );
+
+  const dragX = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const liftScale = useSharedValue(1);
+  const isDragging = useSharedValue(false);
+
+  const originX = useSharedValue(item.x);
+  const originY = useSharedValue(item.y);
+  const cardWidthSV = useSharedValue(item.width);
+
+  useEffect(() => {
+    originX.value = item.x;
+    originY.value = item.y;
+    cardWidthSV.value = item.width;
+    dragX.value = 0;
+    dragY.value = 0;
+  }, [item.x, item.y, item.width, originX, originY, cardWidthSV, dragX, dragY]);
+
+  useEffect(() => {
+    if (!isEditing) {
+      setDraftText(
+        item.type === 'image' ? (item.caption ?? item.content) : item.content
+      );
+    }
+  }, [item.content, item.caption, item.type, isEditing]);
+
+  const handleDragStart = useCallback(() => {
+    void triggerLightHaptic();
+    onSelect(item.id);
+    onBringToFront(item.id);
+  }, [item.id, onSelect, onBringToFront]);
+
+  const handleDragEnd = useCallback(
+    (nextX: number, nextY: number) => {
+      void triggerLightHaptic();
+      onUpdateItem(item.id, { x: nextX, y: nextY });
+    },
+    [item.id, onUpdateItem]
+  );
+
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(isExpanded && !isEditing)
+        .minDistance(4)
+        .onStart(() => {
+          'worklet';
+          isDragging.value = true;
+          liftScale.value = withSpring(1.04, springs.tactile);
+          runOnJS(handleDragStart)();
+        })
+        .onUpdate((event) => {
+          'worklet';
+          const zoom = Math.max(0.5, boardZoom.value);
+          dragX.value = event.translationX / zoom;
+          dragY.value = event.translationY / zoom;
+        })
+        .onEnd(() => {
+          'worklet';
+          const clamped = clampCardPosition(
+            originX.value + dragX.value,
+            originY.value + dragY.value,
+            cardWidthSV.value
+          );
+          dragX.value = 0;
+          dragY.value = 0;
+          originX.value = clamped.x;
+          originY.value = clamped.y;
+          isDragging.value = false;
+          liftScale.value = withSpring(1, springs.tactile);
+          runOnJS(handleDragEnd)(clamped.x, clamped.y);
+        })
+        .onFinalize(() => {
+          'worklet';
+          if (isDragging.value) {
+            isDragging.value = false;
+            dragX.value = withSpring(0, springs.tactile);
+            dragY.value = withSpring(0, springs.tactile);
+            liftScale.value = withSpring(1, springs.tactile);
+          }
+        }),
+    [
+      isExpanded,
+      isEditing,
+      isDragging,
+      liftScale,
+      boardZoom,
+      dragX,
+      dragY,
+      originX,
+      originY,
+      cardWidthSV,
+      handleDragStart,
+      handleDragEnd,
+    ]
+  );
+
+  const animatedContainerStyle = useAnimatedStyle(() => {
+    if (!isExpanded) {
+      return {
+        transform: [{ scale: 1 }],
+      };
+    }
+
+    return {
+      transform: [
+        { translateX: dragX.value },
+        { translateY: dragY.value },
+        { rotate: `${item.rotation}deg` },
+        { scale: liftScale.value },
+      ],
+    };
+  });
+
+  const handlePressCard = () => {
+    void triggerLightHaptic();
+    onSelect(isSelected && !isExpanded ? null : item.id);
+    if (isExpanded) {
+      onBringToFront(item.id);
+    }
+  };
+
+  const handleOpenEdit = () => {
+    void triggerLightHaptic();
+    onSelect(item.id);
+    setDraftText(
+      item.type === 'image' ? (item.caption ?? item.content) : item.content
+    );
+    setIsEditing(true);
+  };
+
+  const handleSaveEdit = () => {
+    const trimmed = draftText.trim();
+    if (trimmed) {
+      if (item.type === 'image') {
+        onUpdateItem(item.id, { caption: trimmed, content: trimmed });
+      } else {
+        onUpdateItem(item.id, { content: trimmed });
+      }
+      void triggerLightHaptic();
+    }
+    setIsEditing(false);
+  };
+
+  const handleCycleTint = () => {
+    void triggerLightHaptic();
+    onUpdateItem(item.id, { tint: cycleCardTint(item.tint) });
+  };
+
+  const handleCycleSize = () => {
+    void triggerLightHaptic();
+    const nextWidth = cycleCardWidth(item.width);
+    const clamped = clampCardPosition(item.x, item.y, nextWidth);
+    onUpdateItem(item.id, { width: nextWidth, ...clamped });
+  };
+
+  const handleRemove = () => {
+    void triggerLightHaptic();
+    onRemoveItem(item.id);
+  };
+
+  const imageSource = item.type === 'image' ? resolveCardImageSource(item) : null;
+  const sizeLabel = getCardSizeLabel(item.width);
+
+  return (
+    <GestureDetector gesture={panGesture}>
+      <Animated.View
+        style={[
+          isExpanded
+            ? [
+                styles.expandedWrapper,
+                {
+                  left: item.x,
+                  top: item.y,
+                  width: item.width,
+                  zIndex: item.zIndex + (isSelected ? 500 : 0),
+                },
+              ]
+            : styles.compactWrapper,
+          animatedContainerStyle,
+        ]}
+      >
+        <GlassSurface
+          testID={`journal-card-${item.id}`}
+          variant={TINT_TO_GLASS[item.tint]}
+          style={[
+            styles.card,
+            isSelected && styles.cardSelected,
+            isExpanded && shadows.floating,
+          ]}
+          contentStyle={styles.cardInner}
+        >
+          <View style={styles.cardHeader}>
+            <View
+              style={[
+                styles.typeChip,
+                item.type === 'quote' && styles.quoteChip,
+                item.type === 'image' && styles.imageChip,
+              ]}
+            >
+              <Text style={[typography.label, styles.chipText]}>
+                {TYPE_LABELS[item.type]}
+              </Text>
+            </View>
+
+            <View style={styles.headerMeta}>
+              <Pressable
+                testID={`journal-card-edit-${item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel="Edit card"
+                onPress={handleOpenEdit}
+                style={styles.miniPill}
+              >
+                <Text style={[typography.caption, styles.miniPillText]}>
+                  Edit
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {imageSource ? (
+            <View style={styles.imageFrame}>
+              <Image
+                testID={`journal-card-image-${item.id}`}
+                source={imageSource}
+                style={styles.cardImage}
+                resizeMode="cover"
+              />
+            </View>
+          ) : null}
+
+          {isEditing ? (
+            <View style={styles.editContainer}>
+              <TextInput
+                testID={`journal-card-input-${item.id}`}
+                value={draftText}
+                onChangeText={setDraftText}
+                multiline
+                autoFocus
+                placeholder={
+                  item.type === 'image'
+                    ? 'Add a moodboard caption...'
+                    : 'Write your reflection...'
+                }
+                placeholderTextColor={colors.navyMuted}
+                style={[typography.body, styles.editInput]}
+              />
+              <View style={styles.editActions}>
+                <Pressable
+                  testID={`journal-card-cancel-${item.id}`}
+                  accessibilityRole="button"
+                  onPress={() => setIsEditing(false)}
+                  style={styles.miniPill}
+                >
+                  <Text style={[typography.caption, styles.miniPillText]}>
+                    Cancel
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID={`journal-card-save-${item.id}`}
+                  accessibilityRole="button"
+                  onPress={handleSaveEdit}
+                  style={[styles.miniPill, styles.savePill]}
+                >
+                  <Text style={[typography.caption, styles.savePillText]}>
+                    Save
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : (
+            <Pressable
+              testID={`journal-card-body-${item.id}`}
+              onPress={handlePressCard}
+              onLongPress={handleOpenEdit}
+            >
+              <Text
+                style={[
+                  item.type === 'quote'
+                    ? typography.editorialQuote
+                    : item.type === 'image'
+                      ? typography.caption
+                      : typography.body,
+                  styles.cardBody,
+                  item.type === 'image' && styles.imageCaption,
+                ]}
+              >
+                {item.type === 'image' ? (item.caption ?? item.content) : item.content}
+              </Text>
+            </Pressable>
+          )}
+
+          {isSelected && !isEditing ? (
+            <View
+              testID={`journal-card-controls-${item.id}`}
+              style={styles.controlsRow}
+            >
+              <Pressable
+                testID={`journal-card-tint-${item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel="Cycle card tint"
+                onPress={handleCycleTint}
+                style={styles.controlChip}
+              >
+                <Text style={[typography.caption, styles.controlChipText]}>
+                  {TINT_LABELS[item.tint]}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                testID={`journal-card-size-${item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel="Cycle card size"
+                onPress={handleCycleSize}
+                style={styles.controlChip}
+              >
+                <Text style={[typography.caption, styles.controlChipText]}>
+                  Size {sizeLabel}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                testID={`journal-card-delete-${item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel="Delete card"
+                onPress={handleRemove}
+                style={[styles.controlChip, styles.deleteChip]}
+              >
+                <Text style={[typography.caption, styles.deleteChipText]}>
+                  Remove
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </GlassSurface>
+      </Animated.View>
+    </GestureDetector>
+  );
+};
+
+const styles = StyleSheet.create({
+  compactWrapper: {
+    width: '100%',
+  },
+  expandedWrapper: {
+    position: 'absolute',
+  },
+  card: {
+    width: '100%',
+  },
+  cardSelected: {
+    borderWidth: 1.5,
+    borderColor: colors.tealDeep,
+  },
+  cardInner: {
+    padding: spacing.md + 2,
+    gap: spacing.sm,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  headerMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  typeChip: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    backgroundColor: colors.navySubtle,
+  },
+  quoteChip: {
+    backgroundColor: colors.tealWash,
+    borderWidth: 1,
+    borderColor: 'rgba(43, 184, 196, 0.35)',
+  },
+  imageChip: {
+    backgroundColor: 'rgba(19, 43, 82, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(19, 43, 82, 0.14)',
+  },
+  chipText: {
+    color: colors.navyPrimary,
+    fontSize: 10,
+  },
+  miniPill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    borderWidth: 1,
+    borderColor: colors.glassSubtleBorder,
+  },
+  miniPillText: {
+    color: colors.navySecondary,
+    fontSize: 11,
+    fontFamily: fontFamilies.sansSemiBold,
+  },
+  savePill: {
+    backgroundColor: colors.navyPrimary,
+    borderColor: colors.navyPrimary,
+  },
+  savePillText: {
+    color: colors.white,
+    fontSize: 11,
+    fontFamily: fontFamilies.sansSemiBold,
+  },
+  imageFrame: {
+    borderRadius: radii.chip + 2,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.canvasElevated,
+  },
+  cardImage: {
+    width: '100%',
+    height: 132,
+  },
+  cardBody: {
+    color: colors.navyPrimary,
+  },
+  imageCaption: {
+    color: colors.navySecondary,
+    fontFamily: fontFamilies.sansMedium,
+  },
+  editContainer: {
+    gap: spacing.sm,
+  },
+  editInput: {
+    minHeight: 72,
+    padding: spacing.sm + 2,
+    borderRadius: radii.chip,
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderWidth: 1,
+    borderColor: colors.tealDeep,
+    color: colors.navyPrimary,
+    textAlignVertical: 'top',
+  },
+  editActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: spacing.xs,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.glassSubtleBorder,
+  },
+  controlChip: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    borderWidth: 1,
+    borderColor: colors.glassSubtleBorder,
+  },
+  controlChipText: {
+    color: colors.navyPrimary,
+    fontSize: 11,
+    fontFamily: fontFamilies.sansMedium,
+  },
+  deleteChip: {
+    backgroundColor: 'rgba(19, 43, 82, 0.08)',
+  },
+  deleteChipText: {
+    color: colors.navySecondary,
+    fontSize: 11,
+    fontFamily: fontFamilies.sansMedium,
+  },
+});

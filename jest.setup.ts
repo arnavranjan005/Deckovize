@@ -101,3 +101,12 @@ jest.mock('expo-linear-gradient', () => {
       React.createElement(View, props, children),
   };
 });
+
+jest.mock('expo-image-picker', () => ({
+  requestMediaLibraryPermissionsAsync: jest.fn(() =>
+    Promise.resolve({ granted: true, status: 'granted', canAskAgain: true, expires: 'never' })
+  ),
+  launchImageLibraryAsync: jest.fn(() =>
+    Promise.resolve({ canceled: true, assets: null })
+  ),
+}));

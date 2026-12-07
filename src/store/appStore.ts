@@ -5,10 +5,13 @@ import {
   AppTab,
   CanvasItem,
   ConversationTurn,
+  CreateCanvasCardInput,
+  JournalMode,
   SaveSnippetOptions,
   ScratchNote,
   VoiceState,
 } from '../types/app';
+import { clampCardPosition, computeTidyPositions } from '../components/journal/canvasGeometry';
 
 const VOICE_STATE_ORDER: VoiceState[] = ['idle', 'listening', 'thinking', 'speaking'];
 
@@ -88,6 +91,20 @@ const INITIAL_CANVAS_ITEMS: CanvasItem[] = [
     content: 'Evening cadence: lower brightness 20%, shift ambient halo toward sea-glass teal.',
     createdAt: '2026-12-06T09:10:00.000Z',
   },
+  {
+    id: 'card-seed-moodboard',
+    type: 'image',
+    x: 296,
+    y: 44,
+    width: 244,
+    rotation: 1.4,
+    zIndex: 4,
+    tint: 'porcelain',
+    presetId: 'alabaster-arch',
+    content: 'Alabaster Archway',
+    caption: 'Sunlit plaster & sea-glass rim through arched threshold',
+    createdAt: '2026-12-06T09:14:00.000Z',
+  },
 ];
 
 let idSequence = 100;
@@ -99,6 +116,7 @@ function nextId(prefix: string): string {
 function getInitialState(): AppState {
   return {
     activeTab: 'voice',
+    journalMode: 'compact',
     voiceState: 'idle',
     conversationTurns: [...INITIAL_CONVERSATION_TURNS],
     scratchNotes: [],
@@ -137,6 +155,16 @@ export function createAppStore(): StoreApi<AppStore> {
         activeTab: tab,
         unreadJournalCount: tab === 'journal' ? 0 : state.unreadJournalCount,
       }));
+    },
+
+    setJournalMode: (journalMode: JournalMode) => {
+      set({ journalMode });
+    },
+
+    toggleJournalMode: () => {
+      const next: JournalMode = get().journalMode === 'compact' ? 'expanded' : 'compact';
+      set({ journalMode: next });
+      return next;
     },
 
     setVoiceState: (voiceState: VoiceState) => {
@@ -269,11 +297,58 @@ export function createAppStore(): StoreApi<AppStore> {
       return { note, item };
     },
 
+    addCanvasCard: (input: CreateCanvasCardInput) => {
+      const type = input.type ?? 'text';
+      const trimmedContent = input.content.trim();
+      const trimmedCaption = input.caption?.trim();
+      if (type !== 'image' && !trimmedContent) {
+        return null;
+      }
+      if (type === 'image' && !input.imageUri && !input.presetId) {
+        return null;
+      }
+
+      const state = get();
+      const placement = computeNextCardPlacement(state.canvasItems);
+      const width = input.width ?? 244;
+      const pos =
+        typeof input.x === 'number' && typeof input.y === 'number'
+          ? clampCardPosition(input.x, input.y, width)
+          : { x: placement.x, y: placement.y };
+
+      const item: CanvasItem = {
+        id: nextId('card'),
+        type,
+        tint: input.tint ?? 'porcelain',
+        width,
+        content: trimmedContent || trimmedCaption || 'Moodboard Inspiration',
+        caption: trimmedCaption,
+        imageUri: input.imageUri,
+        presetId: input.presetId,
+        createdAt: new Date().toISOString(),
+        x: pos.x,
+        y: pos.y,
+        rotation: placement.rotation,
+        zIndex: placement.zIndex,
+      };
+
+      set((prev) => ({
+        canvasItems: [item, ...prev.canvasItems],
+      }));
+      return item;
+    },
+
     updateCanvasItem: (id, patch) => {
       set((state) => ({
         canvasItems: state.canvasItems.map((item) =>
           item.id === id ? { ...item, ...patch } : item
         ),
+      }));
+    },
+
+    removeCanvasItem: (id) => {
+      set((state) => ({
+        canvasItems: state.canvasItems.filter((item) => item.id !== id),
       }));
     },
 
@@ -287,6 +362,27 @@ export function createAppStore(): StoreApi<AppStore> {
           canvasItems: state.canvasItems.map((item) =>
             item.id === id ? { ...item, zIndex: maxZ + 1 } : item
           ),
+        };
+      });
+    },
+
+    tidyCanvasItems: (boardOriginX = 24) => {
+      set((state) => {
+        const placements = computeTidyPositions(state.canvasItems, boardOriginX);
+        const byId = new Map(placements.map((p) => [p.id, p]));
+        return {
+          canvasItems: state.canvasItems.map((item) => {
+            const next = byId.get(item.id);
+            return next
+              ? {
+                  ...item,
+                  x: next.x,
+                  y: next.y,
+                  rotation: next.rotation,
+                  zIndex: next.zIndex,
+                }
+              : item;
+          }),
         };
       });
     },

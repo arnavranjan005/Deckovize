@@ -1,0 +1,110 @@
+import {
+  CANVAS_MAX_ZOOM,
+  CANVAS_MIN_ZOOM,
+  clampBoardPan,
+  clampCardPosition,
+  clampZoom,
+  computeTidyPositions,
+  cycleCardTint,
+  cycleCardWidth,
+  getCardSizeLabel,
+  shouldContractFromPinch,
+  shouldExpandFromPinch,
+} from '../../src/components/journal/canvasGeometry';
+import { CanvasItem } from '../../src/types/app';
+
+describe('canvasGeometry (Phase 5 spatial canvas math)', () => {
+  it('clamps zoom within CANVAS_MIN_ZOOM and CANVAS_MAX_ZOOM', () => {
+    expect(clampZoom(0.2)).toBe(CANVAS_MIN_ZOOM);
+    expect(clampZoom(1.25)).toBe(1.25);
+    expect(clampZoom(4.5)).toBe(CANVAS_MAX_ZOOM);
+    expect(clampZoom(Number.NaN)).toBe(1.0);
+  });
+
+  it('clamps card coordinates within board bounds accounting for card width', () => {
+    expect(clampCardPosition(-40, -15, 244)).toEqual({ x: 12, y: 12 });
+    const farRight = clampCardPosition(2000, 2000, 300);
+    expect(farRight.x).toBeLessThanOrEqual(1200 - 300);
+    expect(farRight.y).toBeLessThanOrEqual(1400 - 160);
+  });
+
+  it('clamps board pan offsets relative to zoom and viewport dimensions', () => {
+    const pan = clampBoardPan(500, 500, 1.0, 390, 640);
+    expect(pan.x).toBe(48);
+    expect(pan.y).toBe(48);
+
+    const farPan = clampBoardPan(-5000, -5000, 1.5, 390, 640);
+    expect(farPan.x).toBeGreaterThanOrEqual(-1800);
+    expect(farPan.y).toBeGreaterThanOrEqual(-2100);
+  });
+
+  it('cycles card tints and card width presets sequentially', () => {
+    expect(cycleCardTint('porcelain')).toBe('navy');
+    expect(cycleCardTint('navy')).toBe('teal');
+    expect(cycleCardTint('teal')).toBe('porcelain');
+
+    expect(cycleCardWidth(200)).toBe(244);
+    expect(cycleCardWidth(244)).toBe(300);
+    expect(cycleCardWidth(300)).toBe(200);
+
+    expect(getCardSizeLabel(200)).toBe('S');
+    expect(getCardSizeLabel(244)).toBe('M');
+    expect(getCardSizeLabel(300)).toBe('L');
+  });
+
+  it('computes non-overlapping 2-column tidy positions with monotonic zIndex', () => {
+    const items: CanvasItem[] = [
+      {
+        id: 'c1',
+        type: 'quote',
+        x: 500,
+        y: 500,
+        width: 244,
+        rotation: 4,
+        zIndex: 10,
+        tint: 'teal',
+        content: 'First quote',
+        createdAt: '2026-12-07T00:00:00Z',
+      },
+      {
+        id: 'c2',
+        type: 'image',
+        x: 510,
+        y: 510,
+        width: 244,
+        rotation: -3,
+        zIndex: 2,
+        tint: 'porcelain',
+        presetId: 'alabaster-arch',
+        content: 'Second image',
+        createdAt: '2026-12-07T00:01:00Z',
+      },
+      {
+        id: 'c3',
+        type: 'text',
+        x: 515,
+        y: 515,
+        width: 244,
+        rotation: 2,
+        zIndex: 5,
+        tint: 'navy',
+        content: 'Third note',
+        createdAt: '2026-12-07T00:02:00Z',
+      },
+    ];
+
+    const placements = computeTidyPositions(items, 24);
+    expect(placements).toHaveLength(3);
+    expect(placements[0].x).toBe(24);
+    expect(placements[1].x).toBeGreaterThan(placements[0].x);
+    expect(placements[2].y).toBeGreaterThan(placements[0].y);
+    expect(placements.map((p) => p.zIndex)).toEqual([1, 2, 3]);
+  });
+
+  it('evaluates pinch thresholds for expanding and contracting mode', () => {
+    expect(shouldExpandFromPinch(1.05)).toBe(false);
+    expect(shouldExpandFromPinch(1.22)).toBe(true);
+    expect(shouldContractFromPinch(0.9)).toBe(false);
+    expect(shouldContractFromPinch(0.74)).toBe(true);
+  });
+});

@@ -11,7 +11,7 @@ import { AmbientBackdrop } from '../components/ui/AmbientBackdrop';
 import { GlassSurface } from '../components/ui/GlassSurface';
 import { ModeSwitcher } from '../components/navigation/ModeSwitcher';
 import { VoiceScreenShell } from '../screens/VoiceScreenShell';
-import { JournalScreenShell } from '../screens/JournalScreenShell';
+import { JournalScreen } from '../screens/JournalScreen';
 import { DesignSystemPreviewScreen } from '../screens/DesignSystemPreviewScreen';
 import { useAppStore } from '../store/appStore';
 import { colors, radii, spacing, springs } from '../theme/tokens';
@@ -139,7 +139,7 @@ export const AppShell: React.FC = () => {
                   activeTab !== 'journal' && styles.hiddenPane,
                 ]}
               >
-                <JournalScreenShell />
+                <JournalScreen />
               </Animated.View>
             </View>
           </>

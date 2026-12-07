@@ -1,5 +1,7 @@
 export type AppTab = 'voice' | 'journal';
 
+export type JournalMode = 'compact' | 'expanded';
+
 export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking';
 
 export interface ConversationTurn {
@@ -29,7 +31,9 @@ export interface CanvasItem {
   zIndex: number;
   tint: CanvasCardTint;
   content: string;
+  caption?: string;
   imageUri?: string;
+  presetId?: string;
   sourceTurnId?: string;
   createdAt: string;
 }
@@ -45,8 +49,21 @@ export interface SaveSnippetOptions {
   sourceTurnId?: string;
 }
 
+export interface CreateCanvasCardInput {
+  type?: CanvasItemType;
+  tint?: CanvasCardTint;
+  content: string;
+  caption?: string;
+  imageUri?: string;
+  presetId?: string;
+  width?: number;
+  x?: number;
+  y?: number;
+}
+
 export interface AppState {
   activeTab: AppTab;
+  journalMode: JournalMode;
   voiceState: VoiceState;
   conversationTurns: ConversationTurn[];
   scratchNotes: ScratchNote[];
@@ -58,6 +75,8 @@ export interface AppState {
 
 export interface AppActions {
   setActiveTab: (tab: AppTab) => void;
+  setJournalMode: (mode: JournalMode) => void;
+  toggleJournalMode: () => JournalMode;
   setVoiceState: (state: VoiceState) => void;
   cycleVoiceState: () => VoiceState;
   addConversationTurn: (role: 'user' | 'assistant', text: string) => ConversationTurn | null;
@@ -68,8 +87,11 @@ export interface AppActions {
     text: string,
     options?: SaveSnippetOptions
   ) => { note: ScratchNote; item: CanvasItem } | null;
+  addCanvasCard: (input: CreateCanvasCardInput) => CanvasItem | null;
   updateCanvasItem: (id: string, patch: Partial<CanvasItem>) => void;
+  removeCanvasItem: (id: string) => void;
   bringCanvasItemToFront: (id: string) => void;
+  tidyCanvasItems: (boardOriginX?: number) => void;
   clearJournalBadge: () => void;
   dismissToast: () => void;
   setShowDesignKitPreview: (visible: boolean) => void;
