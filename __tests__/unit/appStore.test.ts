@@ -1,5 +1,5 @@
 import { createAppStore } from '../../src/store/appStore';
-import { computeBoardHeight } from '../../src/components/journal/canvasGeometry';
+import { computeBoardHeight, estimateCardHeight } from '../../src/components/journal/canvasGeometry';
 
 describe('appStore (Phase 2 Shared State)', () => {
   it('cycles voiceState sequentially across all 4 states', () => {
@@ -133,6 +133,35 @@ describe('appStore (Phase 2 Shared State)', () => {
       expect(item.x).toBeGreaterThanOrEqual(12);
       expect(item.x + item.width).toBeLessThanOrEqual(1200);
       expect(item.y).toBeLessThanOrEqual(boardHeight - 160);
+    }
+  });
+
+  it('picks an unoccupied slot after deleting a non-last card so newly added cards never cover existing ones', () => {
+    const store = createAppStore();
+    const fifth = store.getState().addCanvasCard({
+      type: 'text',
+      content: 'Fifth card',
+    });
+    expect(fifth).not.toBeNull();
+
+    // Delete an earlier seeded card instead of the fifth card
+    store.getState().removeCanvasItem('card-seed-note');
+
+    const sixth = store.getState().addCanvasCard({
+      type: 'text',
+      content: 'Sixth card after deleting earlier note',
+    });
+    expect(sixth).not.toBeNull();
+
+    const remaining = store.getState().canvasItems.filter((i) => i.id !== sixth!.id);
+    const sixthHeight = estimateCardHeight(sixth!);
+    for (const existing of remaining) {
+      const existingHeight = estimateCardHeight(existing);
+      const xOverlap =
+        sixth!.x < existing.x + existing.width && sixth!.x + sixth!.width > existing.x;
+      const yOverlap =
+        sixth!.y < existing.y + existingHeight && sixth!.y + sixthHeight > existing.y;
+      expect(xOverlap && yOverlap).toBe(false);
     }
   });
 });

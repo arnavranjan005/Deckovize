@@ -15,6 +15,7 @@ import {
   clampCardPosition,
   computeBoardHeight,
   computeTidyPositions,
+  estimateCardHeight,
 } from '../components/journal/canvasGeometry';
 
 const VOICE_STATE_ORDER: VoiceState[] = ['idle', 'listening', 'thinking', 'speaking'];
@@ -131,9 +132,49 @@ function getInitialState(): AppState {
   };
 }
 
+function estimateNewCardHeight(
+  type: CanvasItem['type'],
+  width: number,
+  content: string,
+  caption?: string
+): number {
+  return estimateCardHeight({
+    id: 'pending',
+    type,
+    x: 0,
+    y: 0,
+    width,
+    rotation: 0,
+    zIndex: 1,
+    tint: 'porcelain',
+    content,
+    caption,
+    createdAt: '',
+  });
+}
+
+function doesRectOverlapAny(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  items: CanvasItem[],
+  gap = 20
+): boolean {
+  return items.some((existing) => {
+    const existingHeight = estimateCardHeight(existing);
+    const horizontalOverlap =
+      x < existing.x + existing.width + gap && x + width + gap > existing.x;
+    const verticalOverlap =
+      y < existing.y + existingHeight + gap && y + height + gap > existing.y;
+    return horizontalOverlap && verticalOverlap;
+  });
+}
+
 function computeNextCardPlacement(
   items: CanvasItem[],
-  cardWidth = 244
+  cardWidth = 244,
+  estimatedHeight = 180
 ): {
   x: number;
   y: number;
@@ -141,16 +182,39 @@ function computeNextCardPlacement(
   zIndex: number;
 } {
   const maxZ = items.reduce((max, item) => Math.max(max, item.zIndex), 0);
-  const slot = items.length;
-  const rawX = 24 + (slot % 2) * 324;
-  const rawY = 28 + Math.floor(slot / 2) * 220;
-  const nextBoardHeight = Math.max(computeBoardHeight(items), rawY + 320);
-  const clamped = clampCardPosition(rawX, rawY, cardWidth, nextBoardHeight);
-  const rotation = slot % 2 === 0 ? -0.9 : 1.1;
+  const maxSearchSlots = Math.max(items.length * 4, 200);
+  for (let slot = 0; slot < maxSearchSlots; slot++) {
+    const rawX = 24 + (slot % 2) * 324;
+    const rawY = 28 + Math.floor(slot / 2) * 220;
+    if (!doesRectOverlapAny(rawX, rawY, cardWidth, estimatedHeight, items)) {
+      const nextBoardHeight = Math.max(
+        computeBoardHeight(items),
+        rawY + estimatedHeight + 160
+      );
+      const clamped = clampCardPosition(rawX, rawY, cardWidth, nextBoardHeight);
+      return {
+        x: clamped.x,
+        y: clamped.y,
+        rotation: slot % 2 === 0 ? -0.9 : 1.1,
+        zIndex: maxZ + 1,
+      };
+    }
+  }
+
+  const maxBottom = items.reduce(
+    (max, item) => Math.max(max, item.y + estimateCardHeight(item)),
+    28
+  );
+  const rawY = Math.ceil(maxBottom + 24);
+  const nextBoardHeight = Math.max(
+    computeBoardHeight(items),
+    rawY + estimatedHeight + 160
+  );
+  const clamped = clampCardPosition(24, rawY, cardWidth, nextBoardHeight);
   return {
     x: clamped.x,
     y: clamped.y,
-    rotation,
+    rotation: items.length % 2 === 0 ? -0.9 : 1.1,
     zIndex: maxZ + 1,
   };
 }
@@ -245,10 +309,16 @@ export function createAppStore(): StoreApi<AppStore> {
       }
 
       const state = get();
-      const placement = computeNextCardPlacement(state.canvasItems);
+      const type = options?.type ?? 'quote';
+      const estimatedHeight = estimateNewCardHeight(type, 244, trimmed);
+      const placement = computeNextCardPlacement(
+        state.canvasItems,
+        244,
+        estimatedHeight
+      );
       const item: CanvasItem = {
         id: nextId('card'),
-        type: options?.type ?? 'quote',
+        type,
         tint: options?.tint ?? 'teal',
         width: 244,
         content: trimmed,
@@ -276,10 +346,16 @@ export function createAppStore(): StoreApi<AppStore> {
         return null;
       }
       const state = get();
-      const placement = computeNextCardPlacement(state.canvasItems);
+      const type = options?.type ?? 'text';
+      const estimatedHeight = estimateNewCardHeight(type, 244, trimmed);
+      const placement = computeNextCardPlacement(
+        state.canvasItems,
+        244,
+        estimatedHeight
+      );
       const item: CanvasItem = {
         id: nextId('card'),
-        type: options?.type ?? 'text',
+        type,
         tint: options?.tint ?? 'porcelain',
         width: 244,
         content: trimmed,
@@ -319,10 +395,21 @@ export function createAppStore(): StoreApi<AppStore> {
 
       const state = get();
       const width = input.width ?? 244;
-      const placement = computeNextCardPlacement(state.canvasItems, width);
+      const resolvedContent = trimmedContent || trimmedCaption || 'Moodboard Inspiration';
+      const estimatedHeight = estimateNewCardHeight(
+        type,
+        width,
+        resolvedContent,
+        trimmedCaption
+      );
+      const placement = computeNextCardPlacement(
+        state.canvasItems,
+        width,
+        estimatedHeight
+      );
       const boardHeight = Math.max(
         computeBoardHeight(state.canvasItems),
-        (typeof input.y === 'number' ? input.y : placement.y) + 320
+        (typeof input.y === 'number' ? input.y : placement.y) + estimatedHeight + 160
       );
       const pos =
         typeof input.x === 'number' && typeof input.y === 'number'
