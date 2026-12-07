@@ -21,12 +21,15 @@ describe('Voice-to-Journal cross-experience integration', () => {
       </SafeAreaProvider>
     );
 
-    // US-01 / US-03: Boots in Voice mode (idle) and cycles through states
+    // US-01 / US-03: Boots in Voice mode (idle), tapping orb and cycle button advance states
     expect(getByTestId('voice-screen-shell')).toBeTruthy();
     expect(getByText('idle')).toBeTruthy();
 
-    await fireEvent.press(getByTestId('cycle-voice-state-button'));
+    await fireEvent.press(getByTestId('living-orb-button'));
     expect(getByText('listening')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('cycle-voice-state-button'));
+    expect(getByText('thinking')).toBeTruthy();
 
     // US-04: Enter a draft thought and pin to Journal
     await fireEvent.changeText(
@@ -46,9 +49,9 @@ describe('Voice-to-Journal cross-experience integration', () => {
     ).toBeTruthy();
     expect(queryByTestId('journal-unread-badge')).toBeNull();
 
-    // State preservation check: return to Voice and confirm 'listening' persisted
+    // State preservation check: return to Voice and confirm 'thinking' persisted
     await fireEvent.press(getByTestId('mode-tab-voice'));
-    expect(getByText('listening')).toBeTruthy();
+    expect(getByText('thinking')).toBeTruthy();
   });
 
   it('opens and closes the Phase 1 UI Kit preview screen', async () => {

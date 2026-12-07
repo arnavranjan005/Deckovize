@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -13,6 +13,7 @@ import { GlassSurface } from '../components/ui/GlassSurface';
 import { TactileButton } from '../components/ui/TactileButton';
 import { useAppStore } from '../store/appStore';
 import { VoiceState } from '../types/app';
+import { triggerLightHaptic } from '../utils/haptics';
 
 const VOICE_STATE_COPY: Record<VoiceState, { title: string; subtitle: string }> = {
   idle: {
@@ -83,6 +84,11 @@ export const VoiceScreenShell: React.FC = () => {
     setDraftText('');
   };
 
+  const handleOrbPress = () => {
+    void triggerLightHaptic();
+    cycleVoiceState();
+  };
+
   return (
     <ScrollView
       testID="voice-screen-shell"
@@ -91,9 +97,16 @@ export const VoiceScreenShell: React.FC = () => {
       showsVerticalScrollIndicator={false}
     >
       <View style={styles.orbSection}>
-        <Animated.View style={[styles.orbHalo, orbAnimatedStyle]}>
-          <View style={styles.orbCore} />
-        </Animated.View>
+        <Pressable
+          testID="living-orb-button"
+          accessibilityRole="button"
+          accessibilityLabel="Living voice orb, tap to cycle state"
+          onPress={handleOrbPress}
+        >
+          <Animated.View style={[styles.orbHalo, orbAnimatedStyle]}>
+            <View style={styles.orbCore} />
+          </Animated.View>
+        </Pressable>
         <View testID="voice-state-badge" style={styles.stateBadge}>
           <View style={styles.stateDot} />
           <Text style={[typography.label, styles.stateLabel]}>
