@@ -319,7 +319,7 @@ export const VoiceScreenShell: React.FC = () => {
             onOpenHistory={() => setShowHistory(true)}
           />
 
-          <Animated.View style={controlsAnimatedStyle}>
+          <Animated.View style={[styles.controlsWrap, controlsAnimatedStyle]}>
             <VoiceControlsBar
               voiceState={voiceState}
               isDemoAutoPlaying={isDemoAutoPlaying}
@@ -510,6 +510,11 @@ const styles = StyleSheet.create({
   lowerStack: {
     width: '100%',
     gap: spacing.sm + 2,
+  },
+  controlsWrap: {
+    width: '100%',
+    position: 'relative',
+    zIndex: 20,
   },
   historyBackdrop: {
     position: 'absolute',

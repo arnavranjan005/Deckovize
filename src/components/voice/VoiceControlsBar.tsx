@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { VoiceState } from '../../types/app';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing } from '../../theme/tokens';
 import { fontFamilies, typography } from '../../theme/typography';
 import { GlassSurface } from '../ui/GlassSurface';
 import { TactileButton } from '../ui/TactileButton';
@@ -90,13 +90,14 @@ export const VoiceControlsBar: React.FC<VoiceControlsBarProps> = ({
       </View>
 
       {showManualStates ? (
-        <View testID="voice-manual-states-tray" style={styles.manualTray}>
-          <GlassSurface
-            variant="default"
-            borderRadius={radii.pill}
-            style={styles.stateBar}
-            contentStyle={styles.stateBarInner}
-          >
+        <GlassSurface
+          testID="voice-manual-states-tray"
+          variant="elevated"
+          borderRadius={radii.card}
+          style={styles.manualTray}
+          contentStyle={styles.manualTrayInner}
+        >
+          <View style={styles.stateBarInner}>
             {STATE_ITEMS.map((item) => {
               const isActive = item.state === voiceState;
               return (
@@ -123,7 +124,7 @@ export const VoiceControlsBar: React.FC<VoiceControlsBarProps> = ({
                 </Pressable>
               );
             })}
-          </GlassSurface>
+          </View>
 
           <View style={styles.actionRow}>
             <TactileButton
@@ -141,7 +142,7 @@ export const VoiceControlsBar: React.FC<VoiceControlsBarProps> = ({
               style={styles.actionBtn}
             />
           </View>
-        </View>
+        </GlassSurface>
       ) : null}
     </View>
   );
@@ -202,18 +203,25 @@ const styles = StyleSheet.create({
     color: colors.navyPrimary,
   },
   manualTray: {
-    width: '100%',
-    gap: spacing.xs + 2,
+    position: 'absolute',
+    bottom: 52,
+    left: 0,
+    right: 0,
+    zIndex: 25,
+    ...shadows.floating,
   },
-  stateBar: {
-    width: '100%',
+  manualTrayInner: {
+    padding: spacing.sm,
+    gap: spacing.xs + 2,
   },
   stateBarInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 4,
+    padding: 3,
     gap: 4,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
   },
   stateChip: {
     flex: 1,
