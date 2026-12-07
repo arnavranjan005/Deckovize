@@ -60,7 +60,7 @@ const INITIAL_CANVAS_ITEMS: CanvasItem[] = [
     x: 24,
     y: 28,
     width: 240,
-    rotation: -1.5,
+    rotation: -1.2,
     zIndex: 1,
     tint: 'teal',
     content: '“Let the living room breathe like morning light over still water.”',
@@ -68,34 +68,10 @@ const INITIAL_CANVAS_ITEMS: CanvasItem[] = [
     createdAt: '2026-12-06T09:01:00.000Z',
   },
   {
-    id: 'card-seed-note',
-    type: 'text',
-    x: 168,
-    y: 196,
-    width: 210,
-    rotation: 1.8,
-    zIndex: 2,
-    tint: 'porcelain',
-    content: 'Pair linen textures with matte navy ceramics and frosted glass.',
-    createdAt: '2026-12-06T09:05:00.000Z',
-  },
-  {
-    id: 'card-seed-reflection',
-    type: 'text',
-    x: 36,
-    y: 340,
-    width: 230,
-    rotation: -0.8,
-    zIndex: 3,
-    tint: 'navy',
-    content: 'Evening cadence: lower brightness 20%, shift ambient halo toward sea-glass teal.',
-    createdAt: '2026-12-06T09:10:00.000Z',
-  },
-  {
     id: 'card-seed-moodboard',
     type: 'image',
-    x: 296,
-    y: 44,
+    x: 292,
+    y: 32,
     width: 244,
     rotation: 1.4,
     zIndex: 4,
@@ -104,6 +80,30 @@ const INITIAL_CANVAS_ITEMS: CanvasItem[] = [
     content: 'Alabaster Archway',
     caption: 'Sunlit plaster & sea-glass rim through arched threshold',
     createdAt: '2026-12-06T09:14:00.000Z',
+  },
+  {
+    id: 'card-seed-note',
+    type: 'text',
+    x: 28,
+    y: 256,
+    width: 230,
+    rotation: 1.1,
+    zIndex: 2,
+    tint: 'porcelain',
+    content: 'Pair linen textures with matte navy ceramics and frosted glass.',
+    createdAt: '2026-12-06T09:05:00.000Z',
+  },
+  {
+    id: 'card-seed-reflection',
+    type: 'text',
+    x: 296,
+    y: 292,
+    width: 236,
+    rotation: -0.8,
+    zIndex: 3,
+    tint: 'navy',
+    content: 'Evening cadence: lower brightness 20%, shift ambient halo toward sea-glass teal.',
+    createdAt: '2026-12-06T09:10:00.000Z',
   },
 ];
 
@@ -135,9 +135,9 @@ function computeNextCardPlacement(items: CanvasItem[]): {
 } {
   const maxZ = items.reduce((max, item) => Math.max(max, item.zIndex), 0);
   const slot = items.length;
-  const x = 24 + (slot % 2) * 144;
-  const y = 32 + Math.floor(slot / 2) * 156;
-  const rotation = slot % 2 === 0 ? -1.2 : 1.4;
+  const x = 24 + (slot % 2) * 284;
+  const y = 28 + Math.floor(slot / 2) * 220;
+  const rotation = slot % 2 === 0 ? -0.9 : 1.1;
   return {
     x,
     y,

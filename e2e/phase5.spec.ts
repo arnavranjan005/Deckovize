@@ -46,7 +46,7 @@ test.describe('Deckoviz Phase 5 User Stories (Expandable Multimodal Journal)', (
       const startY = beforeBox.y + beforeBox.height / 2;
       await page.mouse.move(startX, startY);
       await page.mouse.down();
-      await page.mouse.move(startX + 48, startY + 56, { steps: 10 });
+      await page.mouse.move(startX + 36, startY + 28, { steps: 10 });
       await page.mouse.up();
       await page.waitForTimeout(300);
 
