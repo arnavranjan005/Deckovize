@@ -6,16 +6,12 @@ export type MediaPickResult =
   | { status: 'denied' };
 
 /**
- * Requests media library permission (when needed) and launches the system
- * image picker without throwing in headless/unsupported environments.
+ * Launches the system image picker directly (no upfront media-library
+ * permission gate required on modern iOS/Android) and handles permission or
+ * dismissal errors gracefully.
  */
 export async function pickMoodboardImage(): Promise<MediaPickResult> {
   try {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      return { status: 'denied' };
-    }
-
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
@@ -32,7 +28,11 @@ export async function pickMoodboardImage(): Promise<MediaPickResult> {
     }
 
     return { status: 'picked', uri };
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message.toLowerCase() : '';
+    if (message.includes('permission') || message.includes('denied')) {
+      return { status: 'denied' };
+    }
     return { status: 'cancelled' };
   }
 }

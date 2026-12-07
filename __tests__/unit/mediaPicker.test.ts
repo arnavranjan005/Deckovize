@@ -6,22 +6,18 @@ describe('mediaPicker (Phase 5 expo-image-picker wrapper)', () => {
     jest.clearAllMocks();
   });
 
-  it('returns denied when media library permission is rejected', async () => {
-    (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockResolvedValueOnce({
-      granted: false,
-      status: 'denied',
-    });
+  it('launches picker directly without gating on media-library permission and returns denied on permission error', async () => {
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockRejectedValueOnce(
+      new Error('Missing media library permission')
+    );
 
     const result = await pickMoodboardImage();
     expect(result).toEqual({ status: 'denied' });
-    expect(ImagePicker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    expect(ImagePicker.requestMediaLibraryPermissionsAsync).not.toHaveBeenCalled();
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
   });
 
   it('returns cancelled when picker is dismissed', async () => {
-    (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockResolvedValueOnce({
-      granted: true,
-      status: 'granted',
-    });
     (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
       canceled: true,
       assets: null,
@@ -29,13 +25,10 @@ describe('mediaPicker (Phase 5 expo-image-picker wrapper)', () => {
 
     const result = await pickMoodboardImage();
     expect(result).toEqual({ status: 'cancelled' });
+    expect(ImagePicker.requestMediaLibraryPermissionsAsync).not.toHaveBeenCalled();
   });
 
   it('returns picked URI when an image asset is chosen', async () => {
-    (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockResolvedValueOnce({
-      granted: true,
-      status: 'granted',
-    });
     (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
       canceled: false,
       assets: [{ uri: 'file:///tmp/deckovize-sample.jpg' }],
@@ -46,5 +39,6 @@ describe('mediaPicker (Phase 5 expo-image-picker wrapper)', () => {
       status: 'picked',
       uri: 'file:///tmp/deckovize-sample.jpg',
     });
+    expect(ImagePicker.requestMediaLibraryPermissionsAsync).not.toHaveBeenCalled();
   });
 });

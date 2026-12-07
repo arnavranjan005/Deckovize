@@ -123,22 +123,17 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     expect(presetCard?.type).toBe('image');
     expect(getByTestId(`journal-card-image-${presetCard!.id}`)).toBeTruthy();
 
-    // 2. Permission denied shows graceful message
-    (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockResolvedValueOnce({
-      granted: false,
-      status: 'denied',
-    });
+    // 2. Permission error from picker shows graceful message without crashing
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockRejectedValueOnce(
+      new Error('Media library permission denied')
+    );
     await fireEvent.press(getByTestId('journal-add-image-button'));
     await fireEvent.press(getByTestId('image-picker-library-button'));
     await waitFor(() => {
       expect(getByTestId('image-picker-status')).toBeTruthy();
     });
 
-    // 3. Picked photo URI creates an image card
-    (ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock).mockResolvedValueOnce({
-      granted: true,
-      status: 'granted',
-    });
+    // 3. Picked photo URI creates an image card directly
     (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({
       canceled: false,
       assets: [{ uri: 'file:///tmp/custom-room.jpg' }],
