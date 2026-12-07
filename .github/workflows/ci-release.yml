@@ -106,10 +106,22 @@ jobs:
       - name: Generate native Android project
         run: |
           npx expo prebuild --platform android --no-install
-          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m/' android/gradle.properties
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m -Dkotlin.daemon.jvm.options=-Xmx1024m/' android/gradle.properties
+          sed -i 's/^org.gradle.parallel=.*/org.gradle.parallel=false/' android/gradle.properties
           sed -i 's/^android.enableMinifyInReleaseBuilds=.*/android.enableMinifyInReleaseBuilds=false/' android/gradle.properties
           sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a/' android/gradle.properties
-          grep -E "^(org.gradle.jvmargs|android.enableMinifyInReleaseBuilds|reactNativeArchitectures)=" android/gradle.properties
+          grep -E "^(org.gradle.jvmargs|org.gradle.parallel|android.enableMinifyInReleaseBuilds|reactNativeArchitectures)=" android/gradle.properties
+
+      - name: Configure swap headroom on runner
+        run: |
+          free -m
+          if [ ! -f /swapfile ]; then
+            sudo fallocate -l 4G /swapfile
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi
+          free -m
 
       - name: Cache Gradle packages
         uses: actions/cache@v4
@@ -123,10 +135,10 @@ jobs:
 
       - name: Build installable Android Release APK
         env:
-          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+          CMAKE_BUILD_PARALLEL_LEVEL: '1'
         run: |
           cd android
-          ./gradlew assembleRelease --no-daemon --max-workers=2 --console=plain -PreactNativeArchitectures=arm64-v8a
+          ./gradlew assembleRelease --no-daemon --max-workers=1 --console=plain -PreactNativeArchitectures=arm64-v8a
 
       - name: Locate & rename APK
         run: |
