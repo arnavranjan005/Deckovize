@@ -82,8 +82,10 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
     await page.getByTestId('journal-card-body-card-seed-moodboard').click();
     const compactCardM = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
     await page.getByTestId('journal-card-size-card-seed-moodboard').click();
+    await page.waitForTimeout(380);
     const compactCardL = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
     await page.getByTestId('journal-card-size-card-seed-moodboard').click();
+    await page.waitForTimeout(380);
     const compactCardS = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
     expect(compactCardM).not.toBeNull();
     expect(compactCardL).not.toBeNull();
@@ -94,6 +96,7 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
     }
     // Restore M for subsequent expanded overlap assertion
     await page.getByTestId('journal-card-size-card-seed-moodboard').click();
+    await page.waitForTimeout(380);
 
     // US-20: Expand to Spatial Canvas and verify seeded cards render cleanly with no overlap
     await page.getByTestId('journal-toggle-mode-button').click();

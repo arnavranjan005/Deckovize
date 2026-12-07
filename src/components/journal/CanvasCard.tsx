@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   Keyboard,
@@ -52,6 +52,7 @@ const TYPE_LABELS: Record<CanvasItem['type'], string> = {
 export interface CanvasCardProps {
   item: CanvasItem;
   isExpanded: boolean;
+  compactMaxWidth?: number;
   boardZoom: SharedValue<number>;
   boardHeight?: number;
   isSelected: boolean;
@@ -65,6 +66,7 @@ export interface CanvasCardProps {
 export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   item,
   isExpanded,
+  compactMaxWidth = 340,
   boardZoom,
   boardHeight = CANVAS_BOARD_HEIGHT,
   isSelected,
@@ -79,15 +81,56 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
     item.type === 'image' ? (item.caption ?? item.content) : item.content
   );
 
+  const sizeLabel = getCardSizeLabel(item.width);
+  const sizeLayout = getCardSizeLayout(item.width);
+  const targetWidth = isExpanded
+    ? item.width
+    : Math.round(compactMaxWidth * sizeLayout.compactWidthRatio);
+  const targetPadding = isExpanded ? spacing.md + 2 : sizeLayout.compactPadding;
+  const targetMinHeight = isExpanded ? 0 : (sizeLayout.compactMinHeight ?? 0);
+  const targetImageHeight = sizeLayout.imageHeight;
+
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
   const liftScale = useSharedValue(1);
   const isDragging = useSharedValue(false);
 
+  const animWidth = useSharedValue(targetWidth);
+  const animPadding = useSharedValue(targetPadding);
+  const animMinHeight = useSharedValue(targetMinHeight);
+  const animImageHeight = useSharedValue(targetImageHeight);
+  const prevIsExpandedRef = useRef(isExpanded);
+
   const originX = useSharedValue(item.x);
   const originY = useSharedValue(item.y);
   const cardWidthSV = useSharedValue(item.width);
   const boardHeightSV = useSharedValue(boardHeight);
+
+  useEffect(() => {
+    const modeChanged = prevIsExpandedRef.current !== isExpanded;
+    prevIsExpandedRef.current = isExpanded;
+    if (modeChanged) {
+      animWidth.value = targetWidth;
+      animPadding.value = targetPadding;
+      animMinHeight.value = targetMinHeight;
+      animImageHeight.value = targetImageHeight;
+    } else {
+      animWidth.value = withSpring(targetWidth, springs.switcher);
+      animPadding.value = withSpring(targetPadding, springs.switcher);
+      animMinHeight.value = withSpring(targetMinHeight, springs.switcher);
+      animImageHeight.value = withSpring(targetImageHeight, springs.switcher);
+    }
+  }, [
+    isExpanded,
+    targetWidth,
+    targetPadding,
+    targetMinHeight,
+    targetImageHeight,
+    animWidth,
+    animPadding,
+    animMinHeight,
+    animImageHeight,
+  ]);
 
   useEffect(() => {
     originX.value = item.x;
@@ -182,11 +225,13 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   const animatedContainerStyle = useAnimatedStyle(() => {
     if (!isExpanded) {
       return {
+        width: animWidth.value,
         transform: [{ scale: 1 }],
       };
     }
 
     return {
+      width: animWidth.value,
       transform: [
         { translateX: dragX.value },
         { translateY: dragY.value },
@@ -195,6 +240,15 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
       ],
     };
   });
+
+  const animatedInnerStyle = useAnimatedStyle(() => ({
+    padding: animPadding.value,
+    minHeight: animMinHeight.value,
+  }));
+
+  const animatedImageFrameStyle = useAnimatedStyle(() => ({
+    height: animImageHeight.value,
+  }));
 
   const handlePressCard = () => {
     void triggerLightHaptic();
@@ -253,8 +307,6 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   };
 
   const imageSource = item.type === 'image' ? resolveCardImageSource(item) : null;
-  const sizeLabel = getCardSizeLabel(item.width);
-  const sizeLayout = getCardSizeLayout(item.width);
 
   return (
     <GestureDetector gesture={panGesture}>
@@ -266,16 +318,10 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
                 {
                   left: item.x,
                   top: item.y,
-                  width: item.width,
                   zIndex: item.zIndex + (isSelected ? 500 : 0),
                 },
               ]
-            : [
-                styles.compactWrapper,
-                {
-                  width: sizeLayout.compactWidthPercent,
-                },
-              ],
+            : styles.compactWrapper,
           animatedContainerStyle,
         ]}
       >
@@ -287,14 +333,8 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
             isSelected && styles.cardSelected,
             isExpanded && shadows.floating,
           ]}
-          contentStyle={[
-            styles.cardInner,
-            !isExpanded && {
-              padding: sizeLayout.compactPadding,
-              minHeight: sizeLayout.compactMinHeight,
-            },
-          ]}
         >
+          <Animated.View style={[styles.cardInner, animatedInnerStyle]}>
           <View style={styles.cardHeader}>
             <View
               style={[
@@ -324,14 +364,17 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
           </View>
 
           {imageSource ? (
-            <View style={styles.imageFrame}>
+            <Animated.View
+              testID={`journal-card-image-frame-${item.id}`}
+              style={[styles.imageFrame, animatedImageFrameStyle]}
+            >
               <Image
                 testID={`journal-card-image-${item.id}`}
                 source={imageSource}
-                style={[styles.cardImage, { height: sizeLayout.imageHeight }]}
+                style={styles.cardImage}
                 resizeMode="cover"
               />
-            </View>
+            </Animated.View>
           ) : null}
 
           {isEditing ? (
@@ -451,6 +494,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
               </Pressable>
             </View>
           ) : null}
+          </Animated.View>
         </GlassSurface>
       </Animated.View>
     </GestureDetector>
@@ -537,7 +581,7 @@ const styles = StyleSheet.create({
   },
   cardImage: {
     width: '100%',
-    height: 132,
+    height: '100%',
   },
   cardBody: {
     color: colors.navyPrimary,

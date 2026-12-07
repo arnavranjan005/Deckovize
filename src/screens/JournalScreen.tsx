@@ -342,6 +342,7 @@ export const JournalScreen: React.FC = () => {
   );
 
   const isExpanded = journalMode === 'expanded';
+  const compactMaxWidth = Math.max(240, viewport.width - spacing.lg * 2);
 
   return (
     <View
@@ -380,6 +381,7 @@ export const JournalScreen: React.FC = () => {
                   key={item.id}
                   item={item}
                   isExpanded={false}
+                  compactMaxWidth={compactMaxWidth}
                   boardZoom={boardScale}
                   boardHeight={boardHeight}
                   isSelected={selectedCardId === item.id}
@@ -396,14 +398,14 @@ export const JournalScreen: React.FC = () => {
       ) : (
         <KeyboardAvoidingView
           testID="journal-expanded-view"
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
           style={styles.expandedStage}
         >
           <GlassSurface
             testID="spatial-canvas-hud"
             variant="elevated"
-            borderRadius={radii.pill}
+            borderRadius={radii.card}
             style={styles.hudPill}
             contentStyle={styles.hudInner}
           >

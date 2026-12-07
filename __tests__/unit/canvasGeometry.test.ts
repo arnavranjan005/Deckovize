@@ -56,16 +56,19 @@ describe('canvasGeometry (Phase 5 spatial canvas math)', () => {
 
     expect(getCardSizeLayout(200)).toEqual({
       compactWidthPercent: '76%',
+      compactWidthRatio: 0.76,
       imageHeight: 96,
       compactPadding: 12,
     });
     expect(getCardSizeLayout(244)).toEqual({
       compactWidthPercent: '88%',
+      compactWidthRatio: 0.88,
       imageHeight: 132,
       compactPadding: 18,
     });
     expect(getCardSizeLayout(300)).toEqual({
       compactWidthPercent: '100%',
+      compactWidthRatio: 1,
       imageHeight: 172,
       compactPadding: 22,
       compactMinHeight: 152,

@@ -26,9 +26,22 @@ describe('GlassSurface integration', () => {
 
       expect(outerStyle.overflow).not.toBe('hidden');
       expect(clipStyle.overflow).toBe('hidden');
+      expect(clipStyle.flexGrow).toBeUndefined();
+      expect(clipStyle.flex).toBeUndefined();
       expect(getByText('Deckoviz Glass')).toBeTruthy();
     }
   );
+
+  it('stretches inner clip layer only when fill={true} is explicitly passed', async () => {
+    Platform.OS = 'android';
+    const { getByTestId } = await render(
+      <GlassSurface testID="glass-fill" fill>
+        <Text>Filled Surface</Text>
+      </GlassSurface>
+    );
+    const clipStyle = StyleSheet.flatten(getByTestId('glass-fill-clip').props.style);
+    expect(clipStyle.flex).toBe(1);
+  });
 
   it('uses tuned translucent fallback styling on Android without BlurView artifacts', async () => {
     Platform.OS = 'android';

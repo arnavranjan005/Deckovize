@@ -224,6 +224,7 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
         variant="elevated"
         intensity={68}
         borderRadius={radii.sheet}
+        fill
         style={styles.sheetSurface}
         contentStyle={styles.sheetInner}
       >

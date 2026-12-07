@@ -139,6 +139,7 @@ export type CardSizeLabel = 'S' | 'M' | 'L';
 
 export interface CardSizeLayout {
   compactWidthPercent: `${number}%`;
+  compactWidthRatio: number;
   imageHeight: number;
   compactPadding: number;
   compactMinHeight?: number;
@@ -147,16 +148,19 @@ export interface CardSizeLayout {
 export const CARD_SIZE_LAYOUTS: Record<CardSizeLabel, CardSizeLayout> = {
   S: {
     compactWidthPercent: '76%',
+    compactWidthRatio: 0.76,
     imageHeight: 96,
     compactPadding: 12,
   },
   M: {
     compactWidthPercent: '88%',
+    compactWidthRatio: 0.88,
     imageHeight: 132,
     compactPadding: 18,
   },
   L: {
     compactWidthPercent: '100%',
+    compactWidthRatio: 1,
     imageHeight: 172,
     compactPadding: 22,
     compactMinHeight: 152,

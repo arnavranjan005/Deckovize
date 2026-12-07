@@ -234,34 +234,41 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     const { getByTestId } = await renderJournal();
 
     await fireEvent.press(getByTestId('journal-card-body-card-seed-moodboard'));
-    const imageM = StyleSheet.flatten(
-      getByTestId('journal-card-image-card-seed-moodboard').props.style
+    const frameM = StyleSheet.flatten(
+      getByTestId('journal-card-image-frame-card-seed-moodboard').props.style
     );
-    expect(imageM.height).toBe(132);
+    const wrapM = StyleSheet.flatten(
+      getByTestId('journal-card-card-seed-moodboard').parent?.props.style
+    );
+    expect(frameM.height).toBe(132);
 
     // M -> L
     await fireEvent.press(getByTestId('journal-card-size-card-seed-moodboard'));
-    const imageL = StyleSheet.flatten(
-      getByTestId('journal-card-image-card-seed-moodboard').props.style
+    const frameL = StyleSheet.flatten(
+      getByTestId('journal-card-image-frame-card-seed-moodboard').props.style
     );
-    expect(imageL.height).toBe(172);
+    const wrapL = StyleSheet.flatten(
+      getByTestId('journal-card-card-seed-moodboard').parent?.props.style
+    );
+    expect(frameL.height).toBe(172);
+    expect(wrapL.width).toBeGreaterThan(wrapM.width);
     expect(
       appStore.getState().canvasItems.find((i) => i.id === 'card-seed-moodboard')?.width
     ).toBe(300);
 
     // L -> S (stays horizontally centered in Compact mode)
     await fireEvent.press(getByTestId('journal-card-size-card-seed-moodboard'));
-    const imageS = StyleSheet.flatten(
-      getByTestId('journal-card-image-card-seed-moodboard').props.style
+    const frameS = StyleSheet.flatten(
+      getByTestId('journal-card-image-frame-card-seed-moodboard').props.style
     );
-    expect(imageS.height).toBe(96);
+    const wrapS = StyleSheet.flatten(
+      getByTestId('journal-card-card-seed-moodboard').parent?.props.style
+    );
+    expect(frameS.height).toBe(96);
+    expect(wrapS.width).toBeLessThan(wrapM.width);
+    expect(wrapS.alignSelf).toBe('center');
     expect(
       appStore.getState().canvasItems.find((i) => i.id === 'card-seed-moodboard')?.width
     ).toBe(200);
-    const cardParentStyle = StyleSheet.flatten(
-      getByTestId('journal-card-card-seed-moodboard').parent?.props.style
-    );
-    expect(cardParentStyle.alignSelf).toBe('center');
-    expect(cardParentStyle.width).toBe('76%');
   });
 });

@@ -11,6 +11,7 @@ export interface GlassSurfaceProps {
   variant?: GlassVariant;
   intensity?: number;
   borderRadius?: number;
+  fill?: boolean;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   testID?: string;
@@ -35,6 +36,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
   variant = 'default',
   intensity = 52,
   borderRadius = radii.card,
+  fill = false,
   style,
   contentStyle,
   testID,
@@ -55,7 +57,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
     >
       <View
         testID={testID ? `${testID}-clip` : undefined}
-        style={[styles.innerClip, { borderRadius }]}
+        style={[styles.innerClip, fill && styles.fillLayer, { borderRadius }]}
       >
         {!isAndroid ? (
           <BlurView
@@ -71,6 +73,7 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
           end={{ x: 1, y: 1 }}
           style={[
             styles.gradientLayer,
+            fill && styles.fillLayer,
             { borderRadius },
             contentStyle,
           ]}
@@ -98,12 +101,13 @@ export const GlassSurface: React.FC<GlassSurfaceProps> = ({
 
 const styles = StyleSheet.create({
   innerClip: {
-    flexGrow: 1,
     overflow: 'hidden',
   },
   gradientLayer: {
-    flexGrow: 1,
     overflow: 'hidden',
+  },
+  fillLayer: {
+    flex: 1,
   },
   specularRim: {
     borderWidth: 1,
