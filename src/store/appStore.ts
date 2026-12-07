@@ -429,6 +429,9 @@ export function createAppStore(): StoreApi<AppStore> {
     removeCanvasItem: (id) => {
       set((state) => ({
         canvasItems: state.canvasItems.filter((item) => item.id !== id),
+        scratchNotes: state.scratchNotes.map((note) =>
+          note.pinnedItemId === id ? { ...note, pinnedItemId: undefined } : note
+        ),
       }));
     },
 

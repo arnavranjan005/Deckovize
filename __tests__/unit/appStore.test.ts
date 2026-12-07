@@ -233,6 +233,14 @@ describe('appStore (Phase 2 Shared State)', () => {
       .canvasItems.find((item) => item.id === promoted?.id);
     expect(syncedCard?.content).toBe('Synced porcelain & indigo linen');
 
+    // Removing the linked canvas card clears pinnedItemId so the note can be re-pinned
+    store.getState().removeCanvasItem(promoted!.id);
+    expect(store.getState().scratchNotes[0].pinnedItemId).toBeUndefined();
+    const repinned = store.getState().promoteScratchNoteToJournal(note!.id);
+    expect(repinned).not.toBeNull();
+    expect(repinned?.id).not.toBe(promoted?.id);
+    expect(store.getState().scratchNotes[0].pinnedItemId).toBe(repinned?.id);
+
     store.getState().removeScratchNote(note!.id);
     expect(store.getState().scratchNotes).toHaveLength(0);
   });
