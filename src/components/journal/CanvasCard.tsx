@@ -459,7 +459,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
 
 const styles = StyleSheet.create({
   compactWrapper: {
-    alignSelf: 'flex-start',
+    alignSelf: 'center',
   },
   expandedWrapper: {
     position: 'absolute',

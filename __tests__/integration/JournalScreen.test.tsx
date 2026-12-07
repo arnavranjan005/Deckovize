@@ -249,7 +249,7 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
       appStore.getState().canvasItems.find((i) => i.id === 'card-seed-moodboard')?.width
     ).toBe(300);
 
-    // L -> S
+    // L -> S (stays horizontally centered in Compact mode)
     await fireEvent.press(getByTestId('journal-card-size-card-seed-moodboard'));
     const imageS = StyleSheet.flatten(
       getByTestId('journal-card-image-card-seed-moodboard').props.style
@@ -258,5 +258,10 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     expect(
       appStore.getState().canvasItems.find((i) => i.id === 'card-seed-moodboard')?.width
     ).toBe(200);
+    const cardParentStyle = StyleSheet.flatten(
+      getByTestId('journal-card-card-seed-moodboard').parent?.props.style
+    );
+    expect(cardParentStyle.alignSelf).toBe('center');
+    expect(cardParentStyle.width).toBe('76%');
   });
 });
