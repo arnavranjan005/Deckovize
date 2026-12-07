@@ -359,11 +359,17 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
         {detent !== 'collapsed' ? (
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.bodyWrap}
+            style={[
+              styles.bodyWrap,
+              detent === 'half' && {
+                maxHeight: Math.max(170, metrics.drawerHeight - metrics.halfY - 64),
+              },
+            ]}
           >
             <ScrollView
               contentContainerStyle={[
                 styles.bodyScroll,
+                detent === 'half' && styles.bodyScrollHalf,
                 { paddingBottom: Math.max(spacing.xl, bottomInset + spacing.md) },
               ]}
               keyboardShouldPersistTaps="handled"
@@ -434,7 +440,11 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
                 placeholder="Jot a thought during voice mode…"
                 placeholderTextColor={colors.navyMuted}
                 multiline
-                style={[typography.body, styles.input]}
+                style={[
+                  typography.body,
+                  styles.input,
+                  detent === 'half' && styles.inputHalf,
+                ]}
               />
 
               <View style={styles.ctaRow}>
@@ -695,6 +705,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingTop: spacing.xs,
   },
+  bodyScrollHalf: {
+    gap: spacing.sm,
+  },
   captureChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -726,6 +739,10 @@ const styles = StyleSheet.create({
     borderColor: colors.glassSubtleBorder,
     color: colors.navyPrimary,
     textAlignVertical: 'top',
+  },
+  inputHalf: {
+    minHeight: 60,
+    paddingVertical: spacing.sm,
   },
   notesSection: {
     gap: spacing.xs + 2,
@@ -771,12 +788,12 @@ const styles = StyleSheet.create({
     paddingRight: spacing.sm,
   },
   turnChip: {
-    maxWidth: 210,
-    paddingHorizontal: spacing.sm + 4,
-    paddingVertical: 6,
+    maxWidth: 200,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
     borderRadius: radii.chip,
     borderWidth: 1,
-    gap: 2,
+    gap: 1,
   },
   turnChipAi: {
     backgroundColor: colors.tealWash,
