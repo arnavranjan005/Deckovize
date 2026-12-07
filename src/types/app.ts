@@ -11,6 +11,11 @@ export interface ConversationTurn {
   createdAt: string;
 }
 
+export interface ConversationExchange {
+  userText: string;
+  assistantText: string;
+}
+
 export interface ScratchNote {
   id: string;
   text: string;
@@ -81,7 +86,11 @@ export interface AppActions {
   cycleVoiceState: () => VoiceState;
   addConversationTurn: (role: 'user' | 'assistant', text: string) => ConversationTurn | null;
   advanceConversationTurn: () => ConversationTurn;
+  consumeNextExchange: () => ConversationExchange;
   addScratchNote: (text: string, pinnedItemId?: string) => ScratchNote | null;
+  updateScratchNote: (id: string, text: string) => void;
+  removeScratchNote: (id: string) => void;
+  promoteScratchNoteToJournal: (id: string, options?: SaveSnippetOptions) => CanvasItem | null;
   saveSnippetToJournal: (text: string, options?: SaveSnippetOptions) => CanvasItem | null;
   pinNoteToJournal: (
     text: string,

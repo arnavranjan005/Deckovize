@@ -5,10 +5,12 @@ import {
   clampCardPosition,
   clampZoom,
   computeBoardHeight,
+  computeCardTransitionDelta,
   computeTidyPositions,
   cycleCardTint,
   cycleCardWidth,
   estimateCardHeight,
+  estimateCompactCardRects,
   getCardSizeLabel,
   getCardSizeLayout,
   shouldContractFromPinch,
@@ -245,5 +247,69 @@ describe('canvasGeometry (Phase 5 spatial canvas math)', () => {
 
     const farPan = clampBoardPan(0, -3000, 1.0, 390, 640, boardHeight);
     expect(farPan.y).toBeLessThan(-1800);
+  });
+
+  it('estimates compact card rects and computes clamped Expand/Contract transition deltas', () => {
+    const items: CanvasItem[] = [
+      {
+        id: 't1',
+        type: 'quote',
+        x: 24,
+        y: 28,
+        width: 244,
+        rotation: -1.2,
+        zIndex: 1,
+        tint: 'teal',
+        content: 'Morning sea-glass glow',
+        createdAt: '2026-12-07T00:00:00Z',
+      },
+      {
+        id: 't2',
+        type: 'text',
+        x: 296,
+        y: 36,
+        width: 244,
+        rotation: 1.4,
+        zIndex: 2,
+        tint: 'porcelain',
+        content: 'Porcelain plaster study',
+        createdAt: '2026-12-07T00:01:00Z',
+      },
+    ];
+
+    const compactRects = estimateCompactCardRects(items, 390, 20);
+    expect(compactRects.t1.width).toBe(Math.round(350 * 0.88));
+    expect(compactRects.t2.y).toBeGreaterThan(compactRects.t1.y);
+
+    const expandDelta = computeCardTransitionDelta({
+      item: items[1],
+      toExpanded: true,
+      fromRect: compactRects.t2,
+      toRect: { x: 304, y: 88, width: 244, height: 160 },
+      transitionKey: 1,
+    });
+    expect(expandDelta.fromRotation).toBe(0);
+    expect(expandDelta.fromWidth).toBe(compactRects.t2.width);
+    expect(expandDelta.dx).toBe(compactRects.t2.x - 304);
+
+    const contractDelta = computeCardTransitionDelta({
+      item: items[1],
+      toExpanded: false,
+      fromRect: { x: 304, y: 88, width: 244, height: 160 },
+      toRect: compactRects.t2,
+      transitionKey: 2,
+    });
+    expect(contractDelta.fromRotation).toBe(1.4);
+    expect(contractDelta.fromWidth).toBe(244);
+
+    const extremeDelta = computeCardTransitionDelta({
+      item: items[0],
+      toExpanded: true,
+      fromRect: { x: -3000, y: 5000, width: 200, height: 140 },
+      toRect: { x: 24, y: 28, width: 244, height: 160 },
+      transitionKey: 3,
+    });
+    expect(extremeDelta.dx).toBe(-720);
+    expect(extremeDelta.dy).toBe(720);
   });
 });

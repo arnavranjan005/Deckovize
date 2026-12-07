@@ -181,4 +181,67 @@ describe('appStore (Phase 2 Shared State)', () => {
     const afterResetFirst = store.getState().advanceConversationTurn();
     expect(afterResetFirst.text).toBe(firstAdvance.text);
   });
+
+  it('consumes paired conversation exchanges and resets cursor cleanly', () => {
+    const store = createAppStore();
+    const first = store.getState().consumeNextExchange();
+    const second = store.getState().consumeNextExchange();
+    expect(first.userText).not.toBe(second.userText);
+    expect(first.assistantText).not.toBe(second.assistantText);
+
+    store.getState().resetStore();
+    const afterReset = store.getState().consumeNextExchange();
+    expect(afterReset.userText).toBe(first.userText);
+  });
+
+  it('supports saving, editing, promoting to journal, and removing local scratch notes', () => {
+    const store = createAppStore();
+    const initialCardCount = store.getState().canvasItems.length;
+
+    const note = store.getState().addScratchNote('Soft indigo linen swatch');
+    expect(note).not.toBeNull();
+    expect(note?.pinnedItemId).toBeUndefined();
+    expect(store.getState().canvasItems).toHaveLength(initialCardCount);
+
+    store.getState().updateScratchNote(note!.id, 'Soft indigo linen with frosted glass');
+    expect(store.getState().scratchNotes[0].text).toBe(
+      'Soft indigo linen with frosted glass'
+    );
+
+    // Whitespace-only edit is ignored
+    store.getState().updateScratchNote(note!.id, '   ');
+    expect(store.getState().scratchNotes[0].text).toBe(
+      'Soft indigo linen with frosted glass'
+    );
+
+    const promoted = store.getState().promoteScratchNoteToJournal(note!.id);
+    expect(promoted).not.toBeNull();
+    expect(promoted?.content).toBe('Soft indigo linen with frosted glass');
+    expect(store.getState().scratchNotes[0].pinnedItemId).toBe(promoted?.id);
+    expect(store.getState().canvasItems).toHaveLength(initialCardCount + 1);
+    expect(store.getState().unreadJournalCount).toBe(1);
+
+    // Re-promoting is idempotent and does not duplicate card
+    const repromoted = store.getState().promoteScratchNoteToJournal(note!.id);
+    expect(repromoted?.id).toBe(promoted?.id);
+    expect(store.getState().canvasItems).toHaveLength(initialCardCount + 1);
+
+    // Editing a promoted scratch note also syncs its linked canvas card content
+    store.getState().updateScratchNote(note!.id, 'Synced porcelain & indigo linen');
+    const syncedCard = store
+      .getState()
+      .canvasItems.find((item) => item.id === promoted?.id);
+    expect(syncedCard?.content).toBe('Synced porcelain & indigo linen');
+
+    // Removing the linked canvas card clears pinnedItemId so the note can be re-pinned
+    store.getState().removeCanvasItem(promoted!.id);
+    expect(store.getState().scratchNotes[0].pinnedItemId).toBeUndefined();
+    const repinned = store.getState().promoteScratchNoteToJournal(note!.id);
+    expect(repinned).not.toBeNull();
+    expect(repinned?.id).not.toBe(promoted?.id);
+    expect(store.getState().scratchNotes[0].pinnedItemId).toBe(repinned?.id);
+
+    store.getState().removeScratchNote(note!.id);
+    expect(store.getState().scratchNotes).toHaveLength(0);
+  });
 });

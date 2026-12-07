@@ -1,4 +1,4 @@
-import { CanvasItem, ConversationTurn } from '../types/app';
+import { CanvasItem, ConversationExchange, ConversationTurn } from '../types/app';
 
 const WEEKDAYS = [
   'Sunday',
@@ -33,6 +33,29 @@ export const SCRIPTED_DEMO_TURNS: ReadonlyArray<{
   {
     role: 'assistant',
     text: 'Pinned that mood: pale alabaster light anchored in deep midnight navy and a quiet coastal glow.',
+  },
+];
+
+export const CONVERSATION_EXCHANGES: ReadonlyArray<ConversationExchange> = [
+  {
+    userText: 'Settle the room into a late-afternoon coastal studio mood.',
+    assistantText:
+      'Softening the room glow to translucent porcelain with a gentle sea-glass rim along the wall.',
+  },
+  {
+    userText: 'Can you add a quiet creative prompt for tonight’s journal?',
+    assistantText:
+      'Prompt ready: “What texture or light from today felt most worth keeping?”',
+  },
+  {
+    userText: 'Pair that with deep navy contrast so the white plaster still pops.',
+    assistantText:
+      'Anchored the edges in midnight navy while keeping the center light airy and unhurried.',
+  },
+  {
+    userText: 'Save that feeling as something calm before I wind down.',
+    assistantText:
+      'Holding a steady sea-glass cadence—tap Capture anytime to pin this mood to your board.',
   },
 ];
 

@@ -42,7 +42,19 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
 
     await page.getByTestId('capture-drawer-collapsed-trigger').click();
     await expect(page.getByTestId('voice-draft-input')).toBeVisible();
-    await page.waitForTimeout(420);
+    let prevOrbY = -1;
+    await expect
+      .poll(
+        async () => {
+          const box = await page.getByTestId('living-orb-button').boundingBox();
+          if (!box) return false;
+          const settled = Math.abs(box.y - prevOrbY) < 0.5;
+          prevOrbY = box.y;
+          return settled;
+        },
+        { intervals: [120], timeout: 3000 }
+      )
+      .toBe(true);
 
     const orbDuringCoPilot = await page.getByTestId('living-orb-button').boundingBox();
     expect(orbDuringCoPilot).not.toBeNull();
@@ -144,6 +156,8 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
     // US-20: Expand to Spatial Canvas and verify seeded cards render cleanly with no overlap
     await page.getByTestId('journal-toggle-mode-button').click();
     await expect(page.getByTestId('journal-expanded-view')).toBeVisible();
+    await expect(page.getByTestId('journal-screen-shell')).not.toHaveAttribute('aria-busy', 'true');
+    await page.waitForTimeout(450);
     const quoteBox = await page.getByTestId('journal-card-card-seed-quote').boundingBox();
     const archBox = await page
       .getByTestId('journal-card-card-seed-moodboard')
@@ -182,6 +196,7 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
     const reflectionBeforeDemo = await page
       .getByTestId('latest-ai-reflection')
       .innerText();
+    await page.getByTestId('voice-states-toggle').click();
     await page.getByTestId('voice-demo-toggle').click();
     await page.waitForTimeout(2600);
     await page.getByTestId('voice-demo-toggle').click();

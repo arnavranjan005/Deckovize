@@ -20,9 +20,9 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { ScratchNote } from '../../types/app';
+import { ConversationTurn, ScratchNote } from '../../types/app';
 import { colors, radii, shadows, spacing, springs } from '../../theme/tokens';
-import { typography } from '../../theme/typography';
+import { fontFamilies, typography } from '../../theme/typography';
 import { GlassSurface } from '../ui/GlassSurface';
 import { TactileButton } from '../ui/TactileButton';
 import { triggerLightHaptic } from '../../utils/haptics';
@@ -46,8 +46,13 @@ export interface CaptureDrawerProps {
   drawerProgress: SharedValue<number>;
   latestAiText: string;
   latestAiTurnId?: string;
+  conversationTurns?: readonly ConversationTurn[];
   scratchNotes: ScratchNote[];
   onPinNote: (text: string, isAiQuote: boolean, sourceTurnId?: string) => void;
+  onSaveScratchNote?: (text: string) => void;
+  onUpdateScratchNote?: (id: string, text: string) => void;
+  onRemoveScratchNote?: (id: string) => void;
+  onPromoteScratchNote?: (id: string) => void;
   onDetentChange?: (detent: DrawerDetent) => void;
 }
 
@@ -57,16 +62,24 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
   drawerProgress,
   latestAiText,
   latestAiTurnId,
+  conversationTurns = [],
   scratchNotes,
   onPinNote,
+  onSaveScratchNote,
+  onUpdateScratchNote,
+  onRemoveScratchNote,
+  onPromoteScratchNote,
   onDetentChange,
 }) => {
   const [detent, setDetent] = useState<DrawerDetent>('collapsed');
   const [draftText, setDraftText] = useState('');
-  const [capturedAiMeta, setCapturedAiMeta] = useState<{
+  const [capturedTurnMeta, setCapturedTurnMeta] = useState<{
     text: string;
     turnId?: string;
+    isAi: boolean;
   } | null>(null);
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editingNoteText, setEditingNoteText] = useState('');
 
   const metrics = useMemo(
     () => computeDrawerMetrics(stageHeight, bottomInset),
@@ -158,26 +171,49 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     transform: [{ scale: chipPopScale.value }],
   }));
 
-  const handleCaptureAiThought = () => {
-    const capturedText = latestAiText.trim();
+  const handleCaptureTurnText = (
+    turnText: string,
+    turnId?: string,
+    role: 'user' | 'assistant' = 'assistant'
+  ) => {
+    const capturedText = turnText.trim();
     if (!capturedText) return;
     void triggerLightHaptic();
     chipPopScale.value = withSequence(
       withTiming(0.94, { duration: 70 }),
       withSpring(1, TACTILE_SPRING)
     );
+    const isAiTurn = role === 'assistant';
     const cleanPrev = draftText.trim();
     if (!cleanPrev) {
       setDraftText(capturedText);
-      setCapturedAiMeta({ text: capturedText, turnId: latestAiTurnId });
+      setCapturedTurnMeta({ text: capturedText, turnId, isAi: isAiTurn });
     } else if (!cleanPrev.includes(capturedText)) {
       const combined = `${cleanPrev}\n\n“${capturedText}”`;
       setDraftText(combined);
-      setCapturedAiMeta({ text: combined, turnId: latestAiTurnId });
+      // Multi-turn combined drafts become unlinked synthesis notes to avoid misattributing provenance
+      setCapturedTurnMeta({
+        text: combined,
+        turnId: undefined,
+        isAi: false,
+      });
     }
     if (detent === 'collapsed') {
       snapToDetent('half', false);
     }
+  };
+
+  const handleCaptureAiThought = () => {
+    handleCaptureTurnText(latestAiText, latestAiTurnId, 'assistant');
+  };
+
+  const handleSaveScratchOnly = () => {
+    const trimmed = draftText.trim();
+    if (!trimmed || !onSaveScratchNote) return;
+    void triggerLightHaptic();
+    onSaveScratchNote(trimmed);
+    setDraftText('');
+    setCapturedTurnMeta(null);
   };
 
   const handlePinThought = () => {
@@ -186,18 +222,24 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     const textToPin = trimmedDraft || trimmedAi;
     if (!textToPin) return;
     const isUsingFallback = !trimmedDraft;
-    const matchesCapturedAi =
-      capturedAiMeta !== null && trimmedDraft === capturedAiMeta.text;
-    const isAiQuote = isUsingFallback || matchesCapturedAi;
+    const matchesCapturedTurn =
+      capturedTurnMeta !== null && trimmedDraft === capturedTurnMeta.text;
+    const isAiQuote =
+      isUsingFallback || (matchesCapturedTurn && capturedTurnMeta.isAi);
     const sourceTurnId = isUsingFallback
       ? latestAiTurnId
-      : matchesCapturedAi
-        ? capturedAiMeta.turnId
+      : matchesCapturedTurn
+        ? capturedTurnMeta.turnId
         : undefined;
     onPinNote(textToPin, isAiQuote, sourceTurnId);
     setDraftText('');
-    setCapturedAiMeta(null);
+    setCapturedTurnMeta(null);
   };
+
+  const recentTurns = useMemo(
+    () => [...conversationTurns].reverse().slice(0, 6),
+    [conversationTurns]
+  );
 
   const handleHandlePress = () => {
     if (detent === 'collapsed') {
@@ -317,12 +359,18 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
 
         {detent !== 'collapsed' ? (
           <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={styles.bodyWrap}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            style={[
+              styles.bodyWrap,
+              detent === 'half' && {
+                maxHeight: Math.max(160, metrics.drawerHeight - metrics.halfY - 76),
+              },
+            ]}
           >
             <ScrollView
               contentContainerStyle={[
                 styles.bodyScroll,
+                detent === 'half' && styles.bodyScrollHalf,
                 { paddingBottom: Math.max(spacing.xl, bottomInset + spacing.md) },
               ]}
               keyboardShouldPersistTaps="handled"
@@ -333,7 +381,10 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
                   testID="capture-ai-thought-chip"
                   accessibilityRole="button"
                   onPress={handleCaptureAiThought}
-                  style={styles.captureChip}
+                  style={[
+                    styles.captureChip,
+                    detent === 'half' && styles.captureChipHalf,
+                  ]}
                 >
                   <View style={styles.captureChipDot} />
                   <Text style={[typography.button, styles.captureChipText]}>
@@ -342,25 +393,83 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
                 </Pressable>
               </Animated.View>
 
+              {recentTurns.length > 0 ? (
+                <View style={styles.turnPickerSection}>
+                  <Text style={[typography.label, styles.notesKicker]}>
+                    From conversation
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    testID="capture-conversation-strip"
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={styles.turnChipRow}
+                  >
+                    {recentTurns.map((turn) => (
+                      <Pressable
+                        key={turn.id}
+                        testID={`capture-turn-chip-${turn.id}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Capture ${turn.role} message`}
+                        onPress={() => handleCaptureTurnText(turn.text, turn.id, turn.role)}
+                        style={[
+                          styles.turnChip,
+                          turn.role === 'assistant'
+                            ? styles.turnChipAi
+                            : styles.turnChipUser,
+                        ]}
+                      >
+                        <Text style={[typography.label, styles.turnChipRole]}>
+                          {turn.role === 'assistant' ? 'Vizzy' : 'You'}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={[typography.caption, styles.turnChipText]}
+                        >
+                          {turn.text}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                </View>
+              ) : null}
+
               <TextInput
                 testID="voice-draft-input"
                 value={draftText}
                 onChangeText={(val) => {
                   setDraftText(val);
-                  if (!val.trim()) setCapturedAiMeta(null);
+                  if (!val.trim()) setCapturedTurnMeta(null);
                 }}
                 placeholder="Jot a thought during voice mode…"
                 placeholderTextColor={colors.navyMuted}
                 multiline
-                style={[typography.body, styles.input]}
+                style={[
+                  typography.body,
+                  styles.input,
+                  detent === 'half' && styles.inputHalf,
+                ]}
               />
 
-              <TactileButton
-                testID="pin-to-journal-button"
-                label="Pin to Journal"
-                variant="navy"
-                onPress={handlePinThought}
-              />
+              <View style={styles.ctaRow}>
+                {onSaveScratchNote ? (
+                  <TactileButton
+                    testID="save-scratch-note-button"
+                    label="Save Note"
+                    variant="glass"
+                    disabled={!draftText.trim()}
+                    onPress={handleSaveScratchOnly}
+                    style={styles.ctaButton}
+                  />
+                ) : null}
+                <TactileButton
+                  testID="pin-to-journal-button"
+                  label="Pin to Journal"
+                  variant="navy"
+                  onPress={handlePinThought}
+                  style={styles.ctaButton}
+                />
+              </View>
 
               <View style={styles.notesSection}>
                 <Text style={[typography.label, styles.notesKicker]}>
@@ -369,28 +478,128 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
                 <View testID="scratch-notes-list" style={styles.notesList}>
                   {scratchNotes.length === 0 ? (
                     <Text style={[typography.caption, styles.emptyNotes]}>
-                      Notes pinned from this conversation appear here and on your
-                      Journal board.
+                      Notes saved or pinned from this conversation appear here.
                     </Text>
                   ) : (
-                    scratchNotes.map((note) => (
-                      <View
-                        key={note.id}
-                        testID={`scratch-note-item-${note.id}`}
-                        style={styles.noteRow}
-                      >
-                        <Text style={[typography.body, styles.noteText]}>
-                          {note.text}
-                        </Text>
-                        {note.pinnedItemId ? (
-                          <View style={styles.pinnedBadge}>
-                            <Text style={[typography.label, styles.pinnedBadgeText]}>
-                              Pinned
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    ))
+                    scratchNotes.map((note) => {
+                      const isEditingThis = editingNoteId === note.id;
+                      return (
+                        <View
+                          key={note.id}
+                          testID={`scratch-note-item-${note.id}`}
+                          style={styles.noteRow}
+                        >
+                          {isEditingThis ? (
+                            <View style={styles.noteEditWrap}>
+                              <TextInput
+                                testID={`scratch-note-input-${note.id}`}
+                                value={editingNoteText}
+                                onChangeText={setEditingNoteText}
+                                multiline
+                                autoFocus
+                                style={[typography.body, styles.noteEditInput]}
+                              />
+                              <View style={styles.noteActionsRow}>
+                                <Pressable
+                                  testID={`scratch-note-cancel-${note.id}`}
+                                  accessibilityRole="button"
+                                  onPress={() => {
+                                    setEditingNoteId(null);
+                                    setEditingNoteText('');
+                                  }}
+                                  style={styles.noteActionPill}
+                                >
+                                  <Text style={[typography.caption, styles.noteActionText]}>
+                                    Cancel
+                                  </Text>
+                                </Pressable>
+                                <Pressable
+                                  testID={`scratch-note-save-${note.id}`}
+                                  accessibilityRole="button"
+                                  onPress={() => {
+                                    const next = editingNoteText.trim();
+                                    if (next && onUpdateScratchNote) {
+                                      void triggerLightHaptic();
+                                      onUpdateScratchNote(note.id, next);
+                                    }
+                                    setEditingNoteId(null);
+                                    setEditingNoteText('');
+                                  }}
+                                  style={[styles.noteActionPill, styles.noteSavePill]}
+                                >
+                                  <Text style={[typography.caption, styles.noteSaveText]}>
+                                    Save
+                                  </Text>
+                                </Pressable>
+                              </View>
+                            </View>
+                          ) : (
+                            <>
+                              <Text style={[typography.body, styles.noteText]}>
+                                {note.text}
+                              </Text>
+                              <View style={styles.noteFooterRow}>
+                                {note.pinnedItemId ? (
+                                  <View style={styles.pinnedBadge}>
+                                    <Text style={[typography.label, styles.pinnedBadgeText]}>
+                                      Pinned
+                                    </Text>
+                                  </View>
+                                ) : onPromoteScratchNote ? (
+                                  <Pressable
+                                    testID={`scratch-note-pin-${note.id}`}
+                                    accessibilityRole="button"
+                                    onPress={() => {
+                                      void triggerLightHaptic();
+                                      onPromoteScratchNote(note.id);
+                                    }}
+                                    style={[styles.noteActionPill, styles.notePinPill]}
+                                  >
+                                    <Text style={[typography.caption, styles.notePinText]}>
+                                      Pin to Journal
+                                    </Text>
+                                  </Pressable>
+                                ) : null}
+
+                                <View style={styles.noteActionsRow}>
+                                  {onUpdateScratchNote ? (
+                                    <Pressable
+                                      testID={`scratch-note-edit-${note.id}`}
+                                      accessibilityRole="button"
+                                      onPress={() => {
+                                        void triggerLightHaptic();
+                                        setEditingNoteId(note.id);
+                                        setEditingNoteText(note.text);
+                                      }}
+                                      style={styles.noteActionPill}
+                                    >
+                                      <Text style={[typography.caption, styles.noteActionText]}>
+                                        Edit
+                                      </Text>
+                                    </Pressable>
+                                  ) : null}
+                                  {onRemoveScratchNote ? (
+                                    <Pressable
+                                      testID={`scratch-note-delete-${note.id}`}
+                                      accessibilityRole="button"
+                                      onPress={() => {
+                                        void triggerLightHaptic();
+                                        onRemoveScratchNote(note.id);
+                                      }}
+                                      style={styles.noteActionPill}
+                                    >
+                                      <Text style={[typography.caption, styles.noteActionText]}>
+                                        Remove
+                                      </Text>
+                                    </Pressable>
+                                  ) : null}
+                                </View>
+                              </View>
+                            </>
+                          )}
+                        </View>
+                      );
+                    })
                   )}
                 </View>
               </View>
@@ -500,6 +709,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingTop: spacing.xs,
   },
+  bodyScrollHalf: {
+    gap: spacing.sm,
+  },
   captureChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -511,6 +723,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tealWash,
     borderWidth: 1,
     borderColor: 'rgba(43, 184, 196, 0.4)',
+  },
+  captureChipHalf: {
+    paddingVertical: 5,
   },
   captureChipDot: {
     width: 7,
@@ -531,6 +746,10 @@ const styles = StyleSheet.create({
     borderColor: colors.glassSubtleBorder,
     color: colors.navyPrimary,
     textAlignVertical: 'top',
+  },
+  inputHalf: {
+    minHeight: 60,
+    paddingVertical: spacing.sm,
   },
   notesSection: {
     gap: spacing.xs + 2,
@@ -567,5 +786,98 @@ const styles = StyleSheet.create({
   pinnedBadgeText: {
     color: colors.tealDeep,
     fontSize: 10,
+  },
+  turnPickerSection: {
+    gap: spacing.xs,
+  },
+  turnChipRow: {
+    gap: spacing.xs + 2,
+    paddingRight: spacing.sm,
+  },
+  turnChip: {
+    maxWidth: 200,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radii.chip,
+    borderWidth: 1,
+    gap: 1,
+  },
+  turnChipAi: {
+    backgroundColor: colors.tealWash,
+    borderColor: 'rgba(43, 184, 196, 0.35)',
+  },
+  turnChipUser: {
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    borderColor: colors.glassSubtleBorder,
+  },
+  turnChipRole: {
+    color: colors.tealDeep,
+    fontSize: 9,
+  },
+  turnChipText: {
+    color: colors.navyPrimary,
+    fontSize: 12,
+  },
+  ctaRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  ctaButton: {
+    flex: 1,
+  },
+  noteFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+    marginTop: 2,
+  },
+  noteActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  noteActionPill: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    backgroundColor: colors.navySubtle,
+  },
+  noteActionText: {
+    color: colors.navySecondary,
+    fontSize: 11,
+    fontFamily: fontFamilies.sansMedium,
+  },
+  notePinPill: {
+    backgroundColor: colors.tealWash,
+    borderWidth: 1,
+    borderColor: 'rgba(43, 184, 196, 0.35)',
+  },
+  notePinText: {
+    color: colors.navyPrimary,
+    fontSize: 11,
+    fontFamily: fontFamilies.sansSemiBold,
+  },
+  noteEditWrap: {
+    gap: spacing.xs + 2,
+  },
+  noteEditInput: {
+    minHeight: 58,
+    padding: spacing.sm,
+    borderRadius: radii.chip - 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderWidth: 1,
+    borderColor: colors.tealDeep,
+    color: colors.navyPrimary,
+    textAlignVertical: 'top',
+  },
+  noteSavePill: {
+    backgroundColor: colors.navyPrimary,
+  },
+  noteSaveText: {
+    color: colors.white,
+    fontSize: 11,
+    fontFamily: fontFamilies.sansSemiBold,
   },
 });

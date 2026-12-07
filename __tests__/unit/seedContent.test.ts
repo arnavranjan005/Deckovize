@@ -1,4 +1,5 @@
 import {
+  CONVERSATION_EXCHANGES,
   formatJournalDateLabel,
   INITIAL_CANVAS_ITEMS,
   INITIAL_CONVERSATION_TURNS,
@@ -27,6 +28,12 @@ describe('seedContent (Phase 6 Cohesive Seed Data)', () => {
     for (const turn of SCRIPTED_DEMO_TURNS) {
       expect(turn.role).toBe('assistant');
       expect(turn.text.trim().length).toBeGreaterThan(10);
+    }
+
+    expect(CONVERSATION_EXCHANGES.length).toBeGreaterThanOrEqual(4);
+    for (const exchange of CONVERSATION_EXCHANGES) {
+      expect(exchange.userText.trim().length).toBeGreaterThan(10);
+      expect(exchange.assistantText.trim().length).toBeGreaterThan(10);
     }
   });
 

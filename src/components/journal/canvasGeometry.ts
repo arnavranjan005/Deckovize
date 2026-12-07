@@ -219,3 +219,73 @@ export function shouldContractFromPinch(scale: number): boolean {
   'worklet';
   return scale <= CONTRACT_PINCH_THRESHOLD;
 }
+
+export interface CardRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface CardTransitionDelta {
+  dx: number;
+  dy: number;
+  fromWidth: number;
+  fromRotation: number;
+  transitionKey: number;
+}
+
+const COMPACT_HEADER_ESTIMATE = 112;
+const COMPACT_CARD_GAP = 14;
+
+/**
+ * Estimates compact vertical stack rects relative to the Journal viewport
+ * when exact DOM/native layout measurements aren't available yet.
+ */
+export function estimateCompactCardRects(
+  items: CanvasItem[],
+  viewportWidth: number,
+  horizontalPadding = 20
+): Record<string, CardRect> {
+  const maxCompactWidth = Math.max(240, viewportWidth - horizontalPadding * 2);
+  let cursorY = COMPACT_HEADER_ESTIMATE;
+  const rects: Record<string, CardRect> = {};
+
+  for (const item of items) {
+    const layout = getCardSizeLayout(item.width);
+    const width = Math.round(maxCompactWidth * layout.compactWidthRatio);
+    const x = Math.round((viewportWidth - width) / 2);
+    const height = estimateCardHeight({ ...item, width });
+    rects[item.id] = { x, y: cursorY, width, height };
+    cursorY += height + COMPACT_CARD_GAP;
+  }
+
+  return rects;
+}
+
+function clampDelta(value: number, limit = 720): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(-limit, Math.min(limit, Math.round(value)));
+}
+
+/**
+ * Computes the starting transform delta for a card entering either Expanded
+ * Spatial Canvas or Compact Daily Pad from its previous screen-space rect.
+ */
+export function computeCardTransitionDelta(params: {
+  item: CanvasItem;
+  toExpanded: boolean;
+  fromRect: CardRect;
+  toRect: CardRect;
+  transitionKey: number;
+}): CardTransitionDelta {
+  const { item, toExpanded, fromRect, toRect, transitionKey } = params;
+
+  return {
+    dx: clampDelta(fromRect.x - toRect.x),
+    dy: clampDelta(fromRect.y - toRect.y),
+    fromWidth: Math.max(140, Math.round(fromRect.width)),
+    fromRotation: toExpanded ? 0 : item.rotation,
+    transitionKey,
+  };
+}
