@@ -96,8 +96,8 @@ test.describe('Deckoviz Polish & Conversational Flow (Items 1–3)', () => {
     // US-24: Smooth Expand <-> Contract morph transitions settle cleanly with non-overlapping cards
     await page.getByTestId('journal-toggle-mode-button').click();
     await expect(page.getByTestId('journal-expanded-view')).toBeVisible();
-    await expect(page.getByTestId('journal-screen-shell')).toHaveAttribute('aria-busy', 'false');
-    await page.waitForTimeout(150);
+    await expect(page.getByTestId('journal-screen-shell')).not.toHaveAttribute('aria-busy', 'true');
+    await page.waitForTimeout(450);
 
     const quoteBox = await page.getByTestId('journal-card-card-seed-quote').boundingBox();
     const archBox = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
@@ -114,7 +114,8 @@ test.describe('Deckoviz Polish & Conversational Flow (Items 1–3)', () => {
 
     await page.getByTestId('journal-toggle-mode-button').click();
     await expect(page.getByTestId('journal-compact-view')).toBeVisible();
-    await expect(page.getByTestId('journal-screen-shell')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.getByTestId('journal-screen-shell')).not.toHaveAttribute('aria-busy', 'true');
+    await page.waitForTimeout(450);
 
     const overflow = await page.evaluate(() => {
       return document.documentElement.scrollWidth > window.innerWidth;

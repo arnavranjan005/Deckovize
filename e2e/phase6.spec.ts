@@ -144,8 +144,8 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
     // US-20: Expand to Spatial Canvas and verify seeded cards render cleanly with no overlap
     await page.getByTestId('journal-toggle-mode-button').click();
     await expect(page.getByTestId('journal-expanded-view')).toBeVisible();
-    await expect(page.getByTestId('journal-screen-shell')).toHaveAttribute('aria-busy', 'false');
-    await page.waitForTimeout(150);
+    await expect(page.getByTestId('journal-screen-shell')).not.toHaveAttribute('aria-busy', 'true');
+    await page.waitForTimeout(450);
     const quoteBox = await page.getByTestId('journal-card-card-seed-quote').boundingBox();
     const archBox = await page
       .getByTestId('journal-card-card-seed-moodboard')

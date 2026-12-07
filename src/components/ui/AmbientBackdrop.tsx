@@ -1,9 +1,7 @@
 import React, { useEffect } from 'react';
-import { Platform, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Canvas, Circle, RadialGradient, vec } from '@shopify/react-native-skia';
-import Animated, {
-  AnimatedStyle,
+import {
   Easing,
   useAnimatedStyle,
   useSharedValue,
@@ -11,68 +9,12 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { colors } from '../../theme/tokens';
+import { AtmosphericAura } from './AtmosphericAura';
 
 export interface AmbientBackdropProps {
   children?: React.ReactNode;
   testID?: string;
 }
-
-interface AtmosphericAuraProps {
-  size: number;
-  coreColor: string;
-  midColor: string;
-  edgeColor: string;
-  style: StyleProp<AnimatedStyle<ViewStyle>>;
-  testID: string;
-}
-
-const AtmosphericAura: React.FC<AtmosphericAuraProps> = ({
-  size,
-  coreColor,
-  midColor,
-  edgeColor,
-  style,
-  testID,
-}) => {
-  const radius = size / 2;
-
-  if (Platform.OS === 'web') {
-    return (
-      <Animated.View
-        testID={testID}
-        pointerEvents="none"
-        style={[
-          styles.orbBase,
-          {
-            width: size,
-            height: size,
-            backgroundImage: `radial-gradient(circle at 50% 50%, ${coreColor} 0%, ${midColor} 38%, ${edgeColor} 72%)`,
-          } as object,
-          style,
-        ]}
-      />
-    );
-  }
-
-  return (
-    <Animated.View
-      testID={testID}
-      pointerEvents="none"
-      style={[styles.orbBase, { width: size, height: size }, style]}
-    >
-      <Canvas style={{ width: size, height: size }}>
-        <Circle cx={radius} cy={radius} r={radius}>
-          <RadialGradient
-            c={vec(radius, radius)}
-            r={radius}
-            colors={[coreColor, midColor, edgeColor]}
-            positions={[0, 0.4, 1]}
-          />
-        </Circle>
-      </Canvas>
-    </Animated.View>
-  );
-};
 
 export const AmbientBackdrop: React.FC<AmbientBackdropProps> = ({
   children,
@@ -158,9 +100,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.canvasBase,
-  },
-  orbBase: {
-    position: 'absolute',
   },
   tealOrb: {
     top: -110,
