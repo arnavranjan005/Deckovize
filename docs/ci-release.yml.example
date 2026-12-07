@@ -1,0 +1,185 @@
+name: Deckovize CI Build & Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unit-and-integration:
+    name: Typecheck & Jest Unit/Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Run unit and integration tests
+        run: npm test -- --ci --runInBand --coverage
+
+  web-build-and-e2e:
+    name: Expo Web Export & Playwright E2E
+    runs-on: ubuntu-latest
+    needs: unit-and-integration
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Export Expo Web bundle
+        run: npx expo export --platform web
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E user stories
+        run: npx playwright test
+
+      - name: Package Web bundle
+        run: cd dist && zip -r ../deckovize-web-dist.zip .
+
+      - name: Upload Web bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deckovize-web-dist
+          path: deckovize-web-dist.zip
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+
+  android-apk-build:
+    name: Android Release APK (Signed with Debug Key for Testing)
+    runs-on: ubuntu-latest
+    needs: unit-and-integration
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Build installable Android Release APK
+        run: |
+          cd android
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Locate & rename APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk deckovize-phase2-android.apk
+          ls -lh deckovize-phase2-android.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: deckovize-android-apk
+          path: deckovize-phase2-android.apk
+
+  github-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    needs: [web-build-and-e2e, android-apk-build]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: deckovize-android-apk
+          path: release-assets
+
+      - name: Download Web Bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: deckovize-web-dist
+          path: release-assets
+
+      - name: Determine release tag
+        id: meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="v0.2.0-phase2"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          NOTES=$(cat <<'EOF'
+          ## Deckovize React Native Prototype — Phases 0, 1 & 2
+
+          ### What's Included
+          - **Phase 0:** Expo TypeScript setup, Jest + Playwright + CI/CD pipeline, brand audit (`docs/BRAND_AUDIT.md`)
+          - **Phase 1:** Light-mode glassmorphic design system (`GlassSurface`, `TactileButton`, `AmbientBackdrop`, Navy/Icy-Teal palette, `Plus Jakarta Sans` + `Instrument Serif`) + UI Kit preview screen
+          - **Phase 2:** Shared Zustand store (`useAppStore`), floating `ModeSwitcher` with unread badge pulse, and cross-screen Voice-to-Journal capture flow
+
+          ### Test Assets
+          - **Android (`deckovize-phase2-android.apk`):** Install directly on an Android phone (signed with Expo default debug keystore for trial testing).
+          - **Web (`deckovize-web-dist.zip`):** Static Expo Web bundle verified by Playwright mobile E2E tests (`US-01`–`US-06`).
+          EOF
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" release-assets/* --title "Deckovize Prototype (${TAG})" --notes "$NOTES" --prerelease
+          fi

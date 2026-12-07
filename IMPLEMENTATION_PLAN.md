@@ -31,7 +31,7 @@
   - `@shopify/react-native-skia`
   - `expo-blur`, `expo-linear-gradient`, `expo-haptics`, `expo-image-picker`, `expo-font`
 - [x] Configure `babel.config.js` (Reanimated plugin) and wrap app root in `GestureHandlerRootView` + `SafeAreaProvider`.
-- [x] Verify app boots on target preview device / CI builds (Expo Web + Android Release APK + Reanimated springs).
+- [x] Verify app boots on target preview device (Expo Go + Reanimated springs; Skia canvas shader scheduled for Phase 3).
 
 **Exit Criteria:** Clean TypeScript project running smoothly at 60fps on target recording device.
 
