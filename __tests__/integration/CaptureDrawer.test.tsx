@@ -19,13 +19,14 @@ describe('CaptureDrawer (Phase 4 Integration)', () => {
       },
     ];
 
-    const { getByTestId, queryByTestId, getByText } = await render(
+    const { getByTestId, queryByTestId, getByText, rerender } = await render(
       <GestureHandlerRootView style={{ flex: 1 }}>
         <CaptureDrawer
           stageHeight={720}
           bottomInset={20}
           drawerProgress={progress}
           latestAiText="Sea-glass teal reflections over porcelain plaster."
+          latestAiTurnId="turn-captured-1"
           scratchNotes={notes}
           onPinNote={onPinNote}
           onDetentChange={onDetentChange}
@@ -47,24 +48,41 @@ describe('CaptureDrawer (Phase 4 Integration)', () => {
     });
     expect(getByTestId('voice-draft-input')).toBeTruthy();
 
-    // Capture last AI thought into input
+    // Capture last AI thought into input, then advance latestAiText before pinning
     await fireEvent.press(getByTestId('capture-ai-thought-chip'));
     expect(getByTestId('voice-draft-input').props.value).toBe(
       'Sea-glass teal reflections over porcelain plaster.'
     );
 
-    // Pin to journal
+    await rerender(
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <CaptureDrawer
+          stageHeight={720}
+          bottomInset={20}
+          drawerProgress={progress}
+          latestAiText="A newer assistant reflection arrived."
+          latestAiTurnId="turn-newer-2"
+          scratchNotes={notes}
+          onPinNote={onPinNote}
+          onDetentChange={onDetentChange}
+        />
+      </GestureHandlerRootView>
+    );
+
+    // Pin to journal preserves captured AI turn metadata despite newer turn arriving
     await fireEvent.press(getByTestId('pin-to-journal-button'));
     expect(onPinNote).toHaveBeenCalledWith(
       'Sea-glass teal reflections over porcelain plaster.',
-      true
+      true,
+      'turn-captured-1'
     );
 
-    // Empty-draft fallback also preserves AI quote metadata (isAiQuote = true)
+    // Empty-draft fallback preserves the current AI turn metadata
     await fireEvent.press(getByTestId('pin-to-journal-button'));
     expect(onPinNote).toHaveBeenLastCalledWith(
-      'Sea-glass teal reflections over porcelain plaster.',
-      true
+      'A newer assistant reflection arrived.',
+      true,
+      'turn-newer-2'
     );
 
     // Expand to full notebook view and verify session notes list

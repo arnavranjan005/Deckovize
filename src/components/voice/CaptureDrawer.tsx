@@ -44,8 +44,9 @@ export interface CaptureDrawerProps {
   bottomInset?: number;
   drawerProgress: SharedValue<number>;
   latestAiText: string;
+  latestAiTurnId?: string;
   scratchNotes: ScratchNote[];
-  onPinNote: (text: string, isAiQuote: boolean) => void;
+  onPinNote: (text: string, isAiQuote: boolean, sourceTurnId?: string) => void;
   onDetentChange?: (detent: DrawerDetent) => void;
 }
 
@@ -54,13 +55,17 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
   bottomInset = 0,
   drawerProgress,
   latestAiText,
+  latestAiTurnId,
   scratchNotes,
   onPinNote,
   onDetentChange,
 }) => {
   const [detent, setDetent] = useState<DrawerDetent>('collapsed');
   const [draftText, setDraftText] = useState('');
-  const [isAiCaptured, setIsAiCaptured] = useState(false);
+  const [capturedAiMeta, setCapturedAiMeta] = useState<{
+    text: string;
+    turnId?: string;
+  } | null>(null);
 
   const metrics = useMemo(
     () => computeDrawerMetrics(stageHeight, bottomInset),
@@ -153,20 +158,23 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
   }));
 
   const handleCaptureAiThought = () => {
-    if (!latestAiText.trim()) return;
+    const capturedText = latestAiText.trim();
+    if (!capturedText) return;
     void triggerLightHaptic();
     chipPopScale.value = withSequence(
-      withSpring(0.94, springs.tactile),
-      withSpring(1.03, springs.tactile),
+      withSpring(0.94, TACTILE_SPRING),
+      withSpring(1.03, TACTILE_SPRING),
       withSpring(1, springs.gentle)
     );
-    setDraftText((prev) => {
-      const cleanPrev = prev.trim();
-      if (!cleanPrev) return latestAiText.trim();
-      if (cleanPrev.includes(latestAiText.trim())) return cleanPrev;
-      return `${cleanPrev}\n\n“${latestAiText.trim()}”`;
-    });
-    setIsAiCaptured(true);
+    const cleanPrev = draftText.trim();
+    if (!cleanPrev) {
+      setDraftText(capturedText);
+      setCapturedAiMeta({ text: capturedText, turnId: latestAiTurnId });
+    } else if (!cleanPrev.includes(capturedText)) {
+      const combined = `${cleanPrev}\n\n“${capturedText}”`;
+      setDraftText(combined);
+      setCapturedAiMeta({ text: combined, turnId: latestAiTurnId });
+    }
     if (detent === 'collapsed') {
       snapToDetent('half', false);
     }
@@ -177,11 +185,18 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     const trimmedAi = latestAiText.trim();
     const textToPin = trimmedDraft || trimmedAi;
     if (!textToPin) return;
-    const isAiQuote =
-      !trimmedDraft || (isAiCaptured && trimmedDraft === trimmedAi);
-    onPinNote(textToPin, isAiQuote);
+    const isUsingFallback = !trimmedDraft;
+    const matchesCapturedAi =
+      capturedAiMeta !== null && trimmedDraft === capturedAiMeta.text;
+    const isAiQuote = isUsingFallback || matchesCapturedAi;
+    const sourceTurnId = isUsingFallback
+      ? latestAiTurnId
+      : matchesCapturedAi
+        ? capturedAiMeta.turnId
+        : undefined;
+    onPinNote(textToPin, isAiQuote, sourceTurnId);
     setDraftText('');
-    setIsAiCaptured(false);
+    setCapturedAiMeta(null);
   };
 
   const handleHandlePress = () => {
@@ -331,7 +346,7 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
                 value={draftText}
                 onChangeText={(val) => {
                   setDraftText(val);
-                  if (!val.trim()) setIsAiCaptured(false);
+                  if (!val.trim()) setCapturedAiMeta(null);
                 }}
                 placeholder="Jot a thought during voice mode…"
                 placeholderTextColor={colors.navyMuted}

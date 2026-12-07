@@ -101,11 +101,13 @@ export const VoiceScreenShell: React.FC = () => {
   ]);
 
   const handlePinNote = useCallback(
-    (text: string, isAiQuote: boolean) => {
+    (text: string, isAiQuote: boolean, sourceTurnId?: string) => {
       pinNoteToJournal(text, {
         type: isAiQuote ? 'quote' : 'text',
         tint: isAiQuote ? 'teal' : 'porcelain',
-        sourceTurnId: isAiQuote ? latestAssistantTurn?.id : undefined,
+        sourceTurnId: isAiQuote
+          ? (sourceTurnId ?? latestAssistantTurn?.id)
+          : undefined,
       });
     },
     [pinNoteToJournal, latestAssistantTurn]
@@ -212,6 +214,7 @@ export const VoiceScreenShell: React.FC = () => {
         bottomInset={insets.bottom}
         drawerProgress={drawerProgress}
         latestAiText={latestAssistantTurn?.text ?? ''}
+        latestAiTurnId={latestAssistantTurn?.id}
         scratchNotes={scratchNotes}
         onPinNote={handlePinNote}
       />
