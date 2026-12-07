@@ -33,6 +33,12 @@ import {
   translateYToProgress,
 } from './drawerGeometry';
 
+const TACTILE_SPRING = {
+  damping: springs.tactile.damping,
+  stiffness: springs.tactile.stiffness,
+  mass: springs.tactile.mass,
+};
+
 export interface CaptureDrawerProps {
   stageHeight: number;
   bottomInset?: number;
@@ -61,8 +67,10 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     [stageHeight, bottomInset]
   );
 
+  const metricsSV = useSharedValue(metrics);
+  const currentDetentSV = useSharedValue<DrawerDetent>('collapsed');
   const translateY = useSharedValue(getTranslateYForDetent('collapsed', metrics));
-  const panStartY = useSharedValue(translateY.value);
+  const panStartY = useSharedValue(0);
   const startDetentSV = useSharedValue<DrawerDetent>('collapsed');
   const chipPopScale = useSharedValue(1);
 
@@ -71,33 +79,34 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
       if (withHaptic) {
         void triggerLightHaptic();
       }
+      currentDetentSV.value = next;
       setDetent(next);
       onDetentChange?.(next);
     },
-    [onDetentChange]
+    [onDetentChange, currentDetentSV]
   );
 
   const snapToDetent = useCallback(
     (next: DrawerDetent, withHaptic = true) => {
       const targetY = getTranslateYForDetent(next, metrics);
-      translateY.value = withSpring(targetY, springs.tactile);
+      translateY.value = withSpring(targetY, TACTILE_SPRING);
       commitDetent(next, withHaptic);
     },
     [metrics, translateY, commitDetent]
   );
 
-  // Keep translateY aligned if stageHeight changes while resting at a detent
+  // Keep metricsSV & translateY aligned if stageHeight changes while resting at a detent
   useEffect(() => {
+    metricsSV.value = metrics;
     const targetY = getTranslateYForDetent(detent, metrics);
     translateY.value = withSpring(targetY, springs.gentle);
-  }, [metrics, detent, translateY]);
+  }, [metrics, metricsSV, detent, translateY]);
 
   useAnimatedReaction(
-    () => translateYToProgress(translateY.value, metrics),
+    () => translateYToProgress(translateY.value, metricsSV.value),
     (nextProgress) => {
       drawerProgress.value = nextProgress;
-    },
-    [metrics]
+    }
   );
 
   const panGesture = useMemo(
@@ -105,29 +114,35 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
       Gesture.Pan()
         .activeOffsetY([-6, 6])
         .onStart(() => {
+          'worklet';
           panStartY.value = translateY.value;
-          startDetentSV.value = detent;
+          startDetentSV.value = currentDetentSV.value;
         })
         .onUpdate((event) => {
+          'worklet';
+          const activeMetrics = metricsSV.value;
           const nextY = panStartY.value + event.translationY;
           const clamped = Math.max(
-            metrics.expandedY,
-            Math.min(metrics.collapsedY, nextY)
+            activeMetrics.expandedY,
+            Math.min(activeMetrics.collapsedY, nextY)
           );
           translateY.value = clamped;
         })
         .onEnd((event) => {
+          'worklet';
+          const activeMetrics = metricsSV.value;
           const nextDetent = resolveNearestDetent(
             translateY.value,
             event.velocityY,
-            metrics,
+            activeMetrics,
             startDetentSV.value
           );
-          const targetY = getTranslateYForDetent(nextDetent, metrics);
-          translateY.value = withSpring(targetY, springs.tactile);
+          const targetY = getTranslateYForDetent(nextDetent, activeMetrics);
+          currentDetentSV.value = nextDetent;
+          translateY.value = withSpring(targetY, TACTILE_SPRING);
           runOnJS(commitDetent)(nextDetent, true);
         }),
-    [detent, metrics, panStartY, startDetentSV, translateY, commitDetent]
+    [panStartY, startDetentSV, currentDetentSV, metricsSV, translateY, commitDetent]
   );
 
   const drawerAnimatedStyle = useAnimatedStyle(() => ({

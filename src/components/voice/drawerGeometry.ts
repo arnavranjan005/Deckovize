@@ -31,6 +31,7 @@ export function computeDrawerMetrics(
   stageHeight: number,
   bottomInset = 0
 ): DrawerMetrics {
+  'worklet';
   const safeHeight = Math.max(360, Math.round(stageHeight));
   const drawerHeight = Math.max(320, Math.round(safeHeight * 0.85));
   const halfVisible = Math.max(245, Math.round(safeHeight * 0.5));
@@ -53,6 +54,7 @@ export function getTranslateYForDetent(
   detent: DrawerDetent,
   metrics: DrawerMetrics
 ): number {
+  'worklet';
   switch (detent) {
     case 'expanded':
       return metrics.expandedY;
