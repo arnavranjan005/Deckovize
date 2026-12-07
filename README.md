@@ -1,0 +1,25 @@
+# Deckovize React Native Prototype
+
+Tactile light-mode glassmorphic prototype built with **Expo (React Native + Web + Android)** around two connected experiences: **Voice-Mode AI (Vizzy)** and an **Expandable Multimodal Digital Journal**.
+
+## Current Status (Phases 0, 1 & 2)
+
+- **Phase 0:** Expo TypeScript workspace, brand audit (`docs/BRAND_AUDIT.md`), Jest + Playwright E2E + GitHub Actions CI/Release pipeline.
+- **Phase 1:** Light-mode porcelain/navy/icy-teal design system (`src/theme/tokens.ts`, `src/theme/typography.ts`) and primitives (`GlassSurface`, `TactileButton`, `AmbientBackdrop`) + in-app **UI Kit** preview.
+- **Phase 2:** Shared Zustand store (`src/store/appStore.ts`), floating `ModeSwitcher` with unread badge pulse, and live Voice-to-Journal pinning flow.
+
+## Local Lightweight Verification
+
+```bash
+npm install
+npx tsc --noEmit
+npm test -- --runInBand
+```
+
+## CI Build & Release
+
+GitHub Actions (`.github/workflows/ci-release.yml`) runs:
+1. TypeScript check & Jest unit/integration tests
+2. Expo Web bundle export + Playwright E2E user story verification (`e2e/phase0_1_2.spec.ts`)
+3. Android Release APK build (`./gradlew assembleRelease`)
+4. GitHub Release publication with the installable `.apk` and web bundle `.zip`

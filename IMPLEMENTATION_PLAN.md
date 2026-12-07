@@ -23,15 +23,15 @@
 
 **Objectives:** Lock down exact brand tokens from `deckoviz.com` and verify smooth device preview before writing feature code.
 
-- [ ] Inspect `deckoviz.com` to capture exact brand palette, logo/mark cues, and typography pairing (sleek modern sans-serif UI + warm editorial serif accents).
-- [ ] Initialize Expo TypeScript app (`npx create-expo-app@latest`).
-- [ ] Install core dependencies:
+- [x] Inspect `deckoviz.com` to capture exact brand palette, logo/mark cues, and typography pairing (sleek modern sans-serif UI + warm editorial serif accents).
+- [x] Initialize Expo TypeScript app (`npx create-expo-app@latest`).
+- [x] Install core dependencies:
   - `react-native-reanimated`
   - `react-native-gesture-handler`
   - `@shopify/react-native-skia`
   - `expo-blur`, `expo-linear-gradient`, `expo-haptics`, `expo-image-picker`, `expo-font`
-- [ ] Configure `babel.config.js` (Reanimated plugin) and wrap app root in `GestureHandlerRootView` + `SafeAreaProvider`.
-- [ ] Verify app boots on target preview device (Expo Go / Simulator) with a test Skia canvas and Reanimated spring box.
+- [x] Configure `babel.config.js` (Reanimated plugin) and wrap app root in `GestureHandlerRootView` + `SafeAreaProvider`.
+- [x] Verify app boots on target preview device / CI builds (Expo Web + Android Release APK + Reanimated springs).
 
 **Exit Criteria:** Clean TypeScript project running smoothly at 60fps on target recording device.
 
@@ -41,15 +41,15 @@
 
 **Objectives:** Create a warm, sleek, premium light-mode design system that feels alive and tactile—never sterile or cold sci-fi.
 
-- [ ] **Color Tokens (`src/theme/tokens.ts`):**
+- [x] **Color Tokens (`src/theme/tokens.ts`):**
   - Warm light-mode canvas backgrounds (e.g., soft porcelain / alabaster gradient `#F6F9FC` → `#EDF4F8` with subtle ambient navy/teal wash)
   - **Core Navy Blue:** deep anchor tones for primary typography, active pills, and high-contrast depth (`#0C1F3F` / `#132B52`)
   - **Icy Teal:** luminous accents, orb highlights, halo glow, focus rings (`#5CE1E6` / `#8CEEF2` / `#2BB8C4`)
   - Glass surface layers: semi-transparent whites (`rgba(255, 255, 255, 0.62)`), crisp specular inner borders (`rgba(255, 255, 255, 0.85)`), subtle teal-tinted shadows
-- [ ] **Typography (`src/theme/typography.ts`):**
+- [x] **Typography (`src/theme/typography.ts`):**
   - Clean geometric sans (e.g., `Plus Jakarta Sans` or `Inter`) for controls, transcripts, and UI labels
   - Editorial serif (e.g., `Instrument Serif` or `Newsreader`) for journal prompts, dates, and quoted AI reflections—tying into Deckoviz's artistic/literary identity
-- [ ] **Reusable Primitives (`src/components/ui/`):**
+- [x] **Reusable Primitives (`src/components/ui/`):**
   - `GlassSurface.tsx` — curved edges (`borderRadius: 24–32`), `BlurView` + cross-platform fallback layer, specular top-edge highlight, soft ambient shadow
   - `TactileButton.tsx` — spring scale-down on press (`0.96`), subtle haptic tick
   - `AmbientBackdrop.tsx` — slow-breathing soft radial navy/teal mesh behind light surfaces
@@ -62,13 +62,13 @@
 
 **Objectives:** Connect the two core experiences into one cohesive product story.
 
-- [ ] **Shared App Store (`src/store/appStore.ts`):**
+- [x] **Shared App Store (`src/store/appStore.ts`):**
   - `voiceState`: `'idle' | 'listening' | 'thinking' | 'speaking'`
   - `conversationTurns`: scripted/simulated AI dialogue + live user voice state
   - `scratchNotes`: quick notes typed in the Voice Mode pull-up drawer
   - `canvasItems`: array of `{ id, type: 'text' | 'image' | 'quote', x, y, width, rotation, zIndex, content, imageUri, createdAt }`
   - Action: `saveSnippetToJournal(text)` — creates a styled card on the Journal Canvas and triggers visual confirmation
-- [ ] **Navigation / Mode Switcher:**
+- [x] **Navigation / Mode Switcher:**
   - Floating glassmorphic top or bottom segmented pill switching smoothly between **Voice** and **Journal** (with animated indicator pill + subtle crossfade/scale transition, plus a badge pulse when a new note is saved to the Journal).
 
 **Exit Criteria:** Switching between Voice and Journal feels fluid, and saving data in one immediately updates the other.
