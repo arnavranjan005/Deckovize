@@ -31,12 +31,18 @@ describe('orbShader (Phase 3 SkSL & Choreography Config)', () => {
       ORB_STATE_CONFIGS.speaking.wobble
     );
 
-    // Thinking should have the strongest internal swirl
+    // Thinking should be tighter with stronger internal swirl, whereas Listening pulses outward
     expect(ORB_STATE_CONFIGS.thinking.swirl).toBeGreaterThan(
       ORB_STATE_CONFIGS.idle.swirl
     );
     expect(ORB_STATE_CONFIGS.thinking.swirl).toBeGreaterThan(
-      ORB_STATE_CONFIGS.speaking.swirl
+      ORB_STATE_CONFIGS.listening.swirl
+    );
+    expect(ORB_STATE_CONFIGS.thinking.radiusScale).toBeLessThan(
+      ORB_STATE_CONFIGS.listening.radiusScale
+    );
+    expect(ORB_STATE_CONFIGS.listening.ringPulse).toBeGreaterThan(
+      ORB_STATE_CONFIGS.thinking.ringPulse
     );
   });
 

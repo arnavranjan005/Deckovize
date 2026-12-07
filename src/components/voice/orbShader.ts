@@ -6,6 +6,8 @@ export interface OrbStateParams {
   lobes: number;
   swirl: number;
   halo: number;
+  radiusScale: number;
+  ringPulse: number;
   levitateAmp: number;
   coreColor: readonly [number, number, number];
   midColor: readonly [number, number, number];
@@ -16,17 +18,20 @@ export interface OrbStateParams {
 // Normalized RGB tuples matching src/theme/tokens.ts navy & icy-teal palette
 const NAVY_DEEP: readonly [number, number, number] = [0.047, 0.122, 0.247]; // #0C1F3F
 const NAVY_MID: readonly [number, number, number] = [0.075, 0.169, 0.322]; // #132B52
+const NAVY_TWILIGHT: readonly [number, number, number] = [0.106, 0.243, 0.451]; // #1B3E73
 const TEAL_DEEP: readonly [number, number, number] = [0.169, 0.722, 0.769]; // #2BB8C4
 const TEAL_GLOW: readonly [number, number, number] = [0.361, 0.882, 0.902]; // #5CE1E6
 const TEAL_SOFT: readonly [number, number, number] = [0.549, 0.933, 0.949]; // #8CEEF2
 
 export const ORB_STATE_CONFIGS: Record<VoiceState, OrbStateParams> = {
   idle: {
-    speed: 0.72,
-    wobble: 0.018,
+    speed: 0.68,
+    wobble: 0.012,
     lobes: 2.0,
-    swirl: 0.24,
-    halo: 0.32,
+    swirl: 0.22,
+    halo: 0.28,
+    radiusScale: 0.96,
+    ringPulse: 0.0,
     levitateAmp: 2.5,
     coreColor: NAVY_DEEP,
     midColor: NAVY_MID,
@@ -34,35 +39,41 @@ export const ORB_STATE_CONFIGS: Record<VoiceState, OrbStateParams> = {
     haloColor: TEAL_SOFT,
   },
   listening: {
-    speed: 1.45,
-    wobble: 0.032,
-    lobes: 3.0,
-    swirl: 0.48,
-    halo: 0.52,
-    levitateAmp: 3.5,
-    coreColor: NAVY_DEEP,
+    speed: 1.35,
+    wobble: 0.022,
+    lobes: 2.0,
+    swirl: 0.35,
+    halo: 0.56,
+    radiusScale: 1.02,
+    ringPulse: 1.0,
+    levitateAmp: 2.0,
+    coreColor: NAVY_MID,
     midColor: TEAL_DEEP,
     tealColor: TEAL_SOFT,
     haloColor: TEAL_GLOW,
   },
   thinking: {
-    speed: 2.05,
-    wobble: 0.026,
-    lobes: 3.0,
-    swirl: 0.96,
-    halo: 0.46,
-    levitateAmp: 6.0,
-    coreColor: NAVY_MID,
-    midColor: TEAL_DEEP,
+    speed: 2.35,
+    wobble: 0.018,
+    lobes: 4.0,
+    swirl: 1.35,
+    halo: 0.42,
+    radiusScale: 0.86,
+    ringPulse: 0.0,
+    levitateAmp: 8.5,
+    coreColor: NAVY_DEEP,
+    midColor: NAVY_TWILIGHT,
     tealColor: TEAL_SOFT,
     haloColor: TEAL_SOFT,
   },
   speaking: {
     speed: 1.75,
-    wobble: 0.042,
+    wobble: 0.046,
     lobes: 3.0,
-    swirl: 0.62,
-    halo: 0.62,
+    swirl: 0.58,
+    halo: 0.68,
+    radiusScale: 1.07,
+    ringPulse: 0.25,
     levitateAmp: 4.5,
     coreColor: NAVY_DEEP,
     midColor: NAVY_MID,
@@ -79,6 +90,8 @@ export const ORB_SHADER_UNIFORMS = [
   'u_lobes',
   'u_swirl',
   'u_halo',
+  'u_radiusScale',
+  'u_ringPulse',
   'u_amplitude',
   'u_ripple',
   'u_rippleOrigin',
@@ -101,6 +114,8 @@ uniform float u_wobble;
 uniform float u_lobes;
 uniform float u_swirl;
 uniform float u_halo;
+uniform float u_radiusScale;
+uniform float u_ringPulse;
 uniform float u_amplitude;
 uniform float u_ripple;
 uniform float2 u_rippleOrigin;
@@ -156,8 +171,8 @@ half4 main(float2 fragCoord) {
   float rippleDist = length(rippleDelta);
   float rippleWave = sin(rippleDist * 22.0 - (1.0 - u_ripple) * 13.0) * exp(-rippleDist * 5.0) * u_ripple * 0.032;
 
-  float ampBoost = 1.0 + u_amplitude * 0.42;
-  float baseRadius = 0.245 + sin(t * 0.85) * 0.010 + u_amplitude * 0.020;
+  float ampBoost = 1.0 + u_amplitude * 0.45;
+  float baseRadius = (0.232 + sin(t * 0.85) * 0.008 + u_amplitude * 0.020) * u_radiusScale;
   float displacedRadius = baseRadius + (harmonic * u_wobble * 0.65 + fbmDisp * u_wobble * 0.85) * ampBoost + rippleWave;
 
   float dist = r - displacedRadius;
@@ -165,20 +180,29 @@ half4 main(float2 fragCoord) {
   // Smooth antialiasing & soft outer halo that fades strictly to 0 before canvas edge (no box clipping)
   float sphereMask = 1.0 - smoothstep(-0.012, 0.014, dist);
   float haloFalloff = exp(-max(dist, 0.0) * (15.5 - u_halo * 4.5));
-  float edgeFade = 1.0 - smoothstep(0.30, 0.47, r);
-  float haloAlpha = haloFalloff * edgeFade * (0.26 + u_halo * 0.34 + u_amplitude * 0.14) * (1.0 - sphereMask * 0.80);
+  float edgeFade = 1.0 - smoothstep(0.32, 0.47, r);
 
-  // Swirl internal plasma eddies inside the orb
-  float swirlAngle = angle + u_swirl * (1.6 - r * 3.0) * sin(t * 0.65 + r * 4.2);
-  float2 swirlUv = float2(cos(swirlAngle), sin(swirlAngle)) * r * 4.0 + float2(t * 0.30, -t * 0.26);
+  // Listening mode: concentric expanding acoustic sonar pulse ring in the outer halo
+  float pulseWave = fract(u_time * 0.58);
+  float ringRadius = displacedRadius + 0.02 + pulseWave * 0.13;
+  float ringBand = exp(-pow((r - ringRadius) * 26.0, 2.0)) * (1.0 - pulseWave) * u_ringPulse * (1.0 - sphereMask);
+
+  float haloAlpha = (haloFalloff * (0.24 + u_halo * 0.34 + u_amplitude * 0.14) + ringBand * 0.42) * edgeFade * (1.0 - sphereMask * 0.82);
+
+  // Swirl internal plasma eddies + luminous vortex ribbons (prominent in Thinking state)
+  float swirlAngle = angle + u_swirl * (1.8 - r * 3.4) * sin(t * 0.7 + r * 4.5);
+  float2 swirlUv = float2(cos(swirlAngle), sin(swirlAngle)) * r * 4.2 + float2(t * 0.34, -t * 0.28);
   float eddy = fbm(swirlUv);
+  float vortexRibbon = smoothstep(0.35, 0.95, sin(angle * 2.0 + r * 24.0 - t * 3.4 + eddy * 4.2) * 0.5 + 0.5);
+  float swirlStrength = smoothstep(0.55, 1.35, u_swirl);
 
   // 3D depth shading: deep navy core slightly offset for lighting -> icy teal subsurface rim
-  float litDist = length(uv - float2(0.024, 0.032));
+  float litDist = length(uv - float2(0.022, 0.030));
   float edgeRatio = clamp(litDist / max(displacedRadius, 0.001), 0.0, 1.0);
-  float3 interiorColor = mix(u_coreColor, u_midColor, smoothstep(0.18, 0.76, edgeRatio + (eddy - 0.5) * 0.34));
+  float3 interiorColor = mix(u_coreColor, u_midColor, smoothstep(0.16, 0.74, edgeRatio + (eddy - 0.5) * 0.34));
   float rimGlow = pow(clamp(r / max(displacedRadius, 0.001), 0.0, 1.0), 2.15) * (0.76 + u_amplitude * 0.34 + eddy * 0.28);
   interiorColor = mix(interiorColor, u_tealColor, clamp(rimGlow, 0.0, 0.94));
+  interiorColor = mix(interiorColor, u_tealColor * 1.08, vortexRibbon * swirlStrength * 0.55 * (1.0 - edgeRatio * 0.35));
 
   // Crisp upper-left glass specular highlight
   float2 specOffset = uv - float2(-0.078, -0.086);

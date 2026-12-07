@@ -44,6 +44,8 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
   const lobes = useSharedValue(initialCfg.lobes);
   const swirl = useSharedValue(initialCfg.swirl);
   const halo = useSharedValue(initialCfg.halo);
+  const radiusScale = useSharedValue(initialCfg.radiusScale);
+  const ringPulse = useSharedValue(initialCfg.ringPulse);
   const levitateAmp = useSharedValue(initialCfg.levitateAmp);
   const levitateY = useSharedValue(0);
 
@@ -75,6 +77,8 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
     lobes.value = withTiming(cfg.lobes, timingCfg);
     swirl.value = withTiming(cfg.swirl, timingCfg);
     halo.value = withTiming(cfg.halo, timingCfg);
+    radiusScale.value = withTiming(cfg.radiusScale, timingCfg);
+    ringPulse.value = withTiming(cfg.ringPulse, timingCfg);
     levitateAmp.value = withTiming(cfg.levitateAmp, timingCfg);
     coreColor.value = withTiming([...cfg.coreColor], timingCfg);
     midColor.value = withTiming([...cfg.midColor], timingCfg);
@@ -95,6 +99,8 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
     lobes,
     swirl,
     halo,
+    radiusScale,
+    ringPulse,
     levitateAmp,
     coreColor,
     midColor,
@@ -206,6 +212,8 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
             lobes={lobes}
             swirl={swirl}
             halo={halo}
+            radiusScale={radiusScale}
+            ringPulse={ringPulse}
             amplitude={effectiveAmplitude}
             ripple={ripple}
             rippleOriginX={rippleOriginX}

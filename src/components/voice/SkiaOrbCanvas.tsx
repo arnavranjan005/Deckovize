@@ -21,6 +21,8 @@ export interface SkiaOrbCanvasProps {
   lobes: SharedValue<number>;
   swirl: SharedValue<number>;
   halo: SharedValue<number>;
+  radiusScale: SharedValue<number>;
+  ringPulse: SharedValue<number>;
   amplitude: SharedValue<number>;
   ripple: SharedValue<number>;
   rippleOriginX: SharedValue<number>;
@@ -39,6 +41,8 @@ export const SkiaOrbCanvas: React.FC<SkiaOrbCanvasProps> = ({
   lobes,
   swirl,
   halo,
+  radiusScale,
+  ringPulse,
   amplitude,
   ripple,
   rippleOriginX,
@@ -58,6 +62,8 @@ export const SkiaOrbCanvas: React.FC<SkiaOrbCanvasProps> = ({
     u_lobes: lobes.value,
     u_swirl: swirl.value,
     u_halo: halo.value,
+    u_radiusScale: radiusScale.value,
+    u_ringPulse: ringPulse.value,
     u_amplitude: amplitude.value,
     u_ripple: ripple.value,
     u_rippleOrigin: [rippleOriginX.value, rippleOriginY.value],
