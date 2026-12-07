@@ -20,18 +20,48 @@ export function clampZoom(scale: number): number {
   return Math.max(CANVAS_MIN_ZOOM, Math.min(CANVAS_MAX_ZOOM, scale));
 }
 
+function estimateWrappedLines(text: string, charsPerLine: number): number {
+  const safeLimit = Math.max(8, charsPerLine);
+  return text.split('\n').reduce((total, paragraph) => {
+    const trimmed = paragraph.trim();
+    if (!trimmed) {
+      return total + 1;
+    }
+    const words = trimmed.split(/\s+/);
+    let lines = 1;
+    let lineLen = 0;
+    for (const word of words) {
+      if (word.length > safeLimit) {
+        if (lineLen > 0) {
+          lines += 1;
+          lineLen = 0;
+        }
+        const extraLines = Math.floor((word.length - 1) / safeLimit);
+        lines += extraLines;
+        lineLen = word.length - extraLines * safeLimit;
+        continue;
+      }
+      const needed = lineLen === 0 ? word.length : word.length + 1;
+      if (lineLen + needed > safeLimit) {
+        lines += 1;
+        lineLen = word.length;
+      } else {
+        lineLen += needed;
+      }
+    }
+    return total + lines;
+  }, 0);
+}
+
 export function estimateCardHeight(item: CanvasItem): number {
   const text =
     item.type === 'image'
       ? (item.caption ?? item.content ?? '')
       : (item.content ?? '');
-  const charsPerLine = Math.max(14, Math.floor((item.width - 36) / 7.2));
-  const lines = text
-    .split('\n')
-    .reduce(
-      (total, segment) => total + Math.max(1, Math.ceil(segment.length / charsPerLine)),
-      0
-    );
+  const avgCharWidth =
+    item.type === 'quote' ? 12.5 : item.type === 'image' ? 7.5 : 8.5;
+  const charsPerLine = Math.max(10, Math.floor((item.width - 36) / avgCharWidth));
+  const lines = estimateWrappedLines(text, charsPerLine);
   const lineHeight = item.type === 'quote' ? 30 : item.type === 'image' ? 20 : 22;
   const textHeight = Math.max(2, lines) * lineHeight;
 

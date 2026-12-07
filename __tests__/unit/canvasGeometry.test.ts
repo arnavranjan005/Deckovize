@@ -149,7 +149,7 @@ describe('canvasGeometry (Phase 5 spatial canvas math)', () => {
         content: longContent,
         createdAt: '2026-12-07T00:00:00Z',
       },
-      ...Array.from({ length: 4 }, (_, idx) => ({
+      ...Array.from({ length: 6 }, (_, idx) => ({
         id: `follow-${idx}`,
         type: 'text' as const,
         x: 0,
@@ -171,6 +171,30 @@ describe('canvasGeometry (Phase 5 spatial canvas math)', () => {
     expect(col0Follower).toBeDefined();
     expect(col0Follower!.y).toBeGreaterThanOrEqual(placements[0].y + longHeight);
     expect(computeBoardHeight(items)).toBeGreaterThanOrEqual(placements[0].y + longHeight);
+  });
+
+  it('estimates taller wrapping for 22px editorialQuote cards than body text cards of equal length', () => {
+    const sample = 'Soft translucent alabaster and icy teal reflections across morning water '.repeat(3);
+    const bodyCard: CanvasItem = {
+      id: 'body-1',
+      type: 'text',
+      x: 0,
+      y: 0,
+      width: 244,
+      rotation: 0,
+      zIndex: 1,
+      tint: 'porcelain',
+      content: sample,
+      createdAt: '2026-12-07T00:00:00Z',
+    };
+    const quoteCard: CanvasItem = {
+      ...bodyCard,
+      id: 'quote-1',
+      type: 'quote',
+      tint: 'teal',
+    };
+
+    expect(estimateCardHeight(quoteCard)).toBeGreaterThan(estimateCardHeight(bodyCard));
   });
 
   it('evaluates pinch thresholds for expanding and contracting mode', () => {
