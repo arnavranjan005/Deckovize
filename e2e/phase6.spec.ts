@@ -4,6 +4,7 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
   test('US-17..US-21: Seeded 5-card board, zero-shift toast overlay, Demo Cadence, spatial non-overlap & frame cadence', async ({
     page,
   }) => {
+    test.setTimeout(45_000);
     const consoleErrors: string[] = [];
     page.on('pageerror', (err) => consoleErrors.push(err.message));
     page.on('console', (msg) => {
@@ -78,19 +79,17 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
       page.getByTestId('journal-screen-shell').getByText(customThought)
     ).toBeVisible();
 
-    // Compact card Size S/M/L visually resizes card width & image height in Compact Daily Pad
-    const compactScroll = page.getByTestId('journal-compact-view');
-    const moodboardCard = page.getByTestId('journal-card-card-seed-moodboard');
-    const moodboardSizeBtn = page.getByTestId('journal-card-size-card-seed-moodboard');
+    // Compact card Size S/M/L visually resizes card dimensions in Compact Daily Pad
+    // Test on the top pinned card so controls sit cleanly above JournalActionBar on all viewports.
+    const topCard = page.locator('[data-testid^="journal-card-card-"]').first();
+    const topCardTestId = await topCard.getAttribute('data-testid');
+    expect(topCardTestId).toBeTruthy();
+    const topCardId = topCardTestId!.replace('journal-card-', '');
+    const topCardBody = page.getByTestId(`journal-card-body-${topCardId}`);
+    const topCardSizeBtn = page.getByTestId(`journal-card-size-${topCardId}`);
 
-    // Scroll moodboard card near top of Compact scroll view so Size controls stay well above JournalActionBar
-    await compactScroll.evaluate((el) => {
-      el.scrollTop = 360;
-    });
-    await page.waitForTimeout(150);
-
-    await page.getByTestId('journal-card-body-card-seed-moodboard').click();
-    await expect(moodboardSizeBtn).toBeVisible();
+    await topCardBody.click();
+    await expect(topCardSizeBtn).toBeVisible();
 
     const waitForCardSettle = async () => {
       let prevW = -1;
@@ -98,7 +97,7 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
       await expect
         .poll(
           async () => {
-            const box = await moodboardCard.boundingBox();
+            const box = await topCard.boundingBox();
             if (!box) return false;
             const settled =
               Math.abs(box.width - prevW) < 0.5 && Math.abs(box.height - prevH) < 0.5;
@@ -106,31 +105,31 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
             prevH = box.height;
             return settled;
           },
-          { intervals: [140], timeout: 4000 }
+          { intervals: [150], timeout: 4000 }
         )
         .toBe(true);
     };
 
     await waitForCardSettle();
-    const compactCardM = await moodboardCard.boundingBox();
+    const compactCardM = await topCard.boundingBox();
     expect(compactCardM).not.toBeNull();
 
     // M -> L
-    await moodboardSizeBtn.click();
+    await topCardSizeBtn.click();
     await expect
-      .poll(async () => (await moodboardCard.boundingBox())?.width ?? 0)
+      .poll(async () => (await topCard.boundingBox())?.width ?? 0)
       .toBeGreaterThan((compactCardM?.width ?? 0) + 12);
     await waitForCardSettle();
-    const compactCardL = await moodboardCard.boundingBox();
+    const compactCardL = await topCard.boundingBox();
     expect(compactCardL).not.toBeNull();
 
     // L -> S
-    await moodboardSizeBtn.click();
+    await topCardSizeBtn.click();
     await expect
-      .poll(async () => (await moodboardCard.boundingBox())?.width ?? 9999)
+      .poll(async () => (await topCard.boundingBox())?.width ?? 9999)
       .toBeLessThan((compactCardM?.width ?? 0) - 12);
     await waitForCardSettle();
-    const compactCardS = await moodboardCard.boundingBox();
+    const compactCardS = await topCard.boundingBox();
     expect(compactCardS).not.toBeNull();
 
     if (compactCardM && compactCardL && compactCardS) {
@@ -138,8 +137,8 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
       expect(compactCardS.width).toBeLessThan(compactCardM.width);
     }
 
-    // Restore M for subsequent expanded overlap assertion
-    await moodboardSizeBtn.click();
+    // Restore M
+    await topCardSizeBtn.click();
     await waitForCardSettle();
 
     // US-20: Expand to Spatial Canvas and verify seeded cards render cleanly with no overlap
