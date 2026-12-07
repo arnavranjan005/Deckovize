@@ -95,11 +95,10 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     [metrics, translateY, commitDetent]
   );
 
-  // Keep metricsSV & translateY aligned if stageHeight changes while resting at a detent
+  // Keep metricsSV & translateY aligned synchronously when stageHeight changes
   useEffect(() => {
     metricsSV.value = metrics;
-    const targetY = getTranslateYForDetent(detent, metrics);
-    translateY.value = withSpring(targetY, springs.gentle);
+    translateY.value = getTranslateYForDetent(detent, metrics);
   }, [metrics, metricsSV, detent, translateY]);
 
   useAnimatedReaction(
@@ -174,9 +173,13 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
   };
 
   const handlePinThought = () => {
-    const textToPin = draftText.trim() || latestAiText.trim();
+    const trimmedDraft = draftText.trim();
+    const trimmedAi = latestAiText.trim();
+    const textToPin = trimmedDraft || trimmedAi;
     if (!textToPin) return;
-    onPinNote(textToPin, isAiCaptured && draftText.trim() === latestAiText.trim());
+    const isAiQuote =
+      !trimmedDraft || (isAiCaptured && trimmedDraft === trimmedAi);
+    onPinNote(textToPin, isAiQuote);
     setDraftText('');
     setIsAiCaptured(false);
   };

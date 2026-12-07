@@ -39,9 +39,12 @@ describe('Voice-to-Journal cross-experience integration (Phases 2–4)', () => {
     await fireEvent.press(getByTestId('cycle-voice-state-button'));
     expect(getByText('thinking')).toBeTruthy();
 
-    // Direct state chip selects speaking & advances dialogue
+    // Direct state chip selects speaking & advances dialogue once; tapping again is idempotent
     await fireEvent.press(getByTestId('voice-state-chip-speaking'));
     expect(getByText('speaking')).toBeTruthy();
+    const turnsAfterSpeak = appStore.getState().conversationTurns.length;
+    await fireEvent.press(getByTestId('voice-state-chip-speaking'));
+    expect(appStore.getState().conversationTurns.length).toBe(turnsAfterSpeak);
 
     // Open CaptureDrawer to Half-Open Co-Pilot mode and capture AI thought + custom note
     await fireEvent.press(getByTestId('capture-drawer-collapsed-trigger'));
@@ -77,6 +80,23 @@ describe('Voice-to-Journal cross-experience integration (Phases 2–4)', () => {
     // State preservation check: return to Voice and confirm 'speaking' persisted
     await fireEvent.press(getByTestId('mode-tab-voice'));
     expect(getByText('speaking')).toBeTruthy();
+  });
+
+  it('pauses Demo Cadence interval while on Journal tab', async () => {
+    jest.useFakeTimers();
+    try {
+      const { getByTestId } = await renderApp();
+      await fireEvent.press(getByTestId('voice-demo-toggle'));
+      await fireEvent.press(getByTestId('mode-tab-journal'));
+      const stateWhenHidden = appStore.getState().voiceState;
+      const turnsWhenHidden = appStore.getState().conversationTurns.length;
+
+      jest.advanceTimersByTime(6000);
+      expect(appStore.getState().voiceState).toBe(stateWhenHidden);
+      expect(appStore.getState().conversationTurns.length).toBe(turnsWhenHidden);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('opens and closes the Phase 1 UI Kit preview screen', async () => {

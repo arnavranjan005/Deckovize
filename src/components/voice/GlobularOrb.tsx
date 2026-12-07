@@ -18,6 +18,7 @@ import { SkiaOrbSurface } from './SkiaOrbSurface';
 
 export interface GlobularOrbProps {
   voiceState: VoiceState;
+  isActive?: boolean;
   drawerProgress?: SharedValue<number>;
   externalAmplitude?: SharedValue<number>;
   onPress?: () => void;
@@ -27,6 +28,7 @@ export interface GlobularOrbProps {
 
 export const GlobularOrb: React.FC<GlobularOrbProps> = ({
   voiceState,
+  isActive = true,
   drawerProgress,
   externalAmplitude,
   onPress,
@@ -109,7 +111,7 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
     activeStateCode,
   ]);
 
-  useFrameCallback((frameInfo) => {
+  const frameCallback = useFrameCallback((frameInfo) => {
     const rawDt = (frameInfo.timeSincePreviousFrame ?? 16.6) / 1000;
     const dt = Math.min(rawDt, 0.05);
     time.value += dt;
@@ -140,7 +142,11 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
       // Idle: calm breathing floor
       simulatedAmplitude.value = 0.05 + 0.03 * Math.sin(t * 1.4);
     }
-  });
+  }, isActive);
+
+  useEffect(() => {
+    frameCallback.setActive(isActive);
+  }, [isActive, frameCallback]);
 
   const effectiveAmplitude = useDerivedValue(() => {
     return externalAmplitude ? externalAmplitude.value : simulatedAmplitude.value;

@@ -43,6 +43,8 @@ export const VoiceScreenShell: React.FC = () => {
   const insets = useSafeAreaInsets();
   const windowDims = useWindowDimensions();
 
+  const activeTab = useAppStore((s) => s.activeTab);
+  const showDesignKitPreview = useAppStore((s) => s.showDesignKitPreview);
   const voiceState = useAppStore((s) => s.voiceState);
   const conversationTurns = useAppStore((s) => s.conversationTurns);
   const scratchNotes = useAppStore((s) => s.scratchNotes);
@@ -50,6 +52,8 @@ export const VoiceScreenShell: React.FC = () => {
   const cycleVoiceState = useAppStore((s) => s.cycleVoiceState);
   const advanceConversationTurn = useAppStore((s) => s.advanceConversationTurn);
   const pinNoteToJournal = useAppStore((s) => s.pinNoteToJournal);
+
+  const isVoiceActive = activeTab === 'voice' && !showDesignKitPreview;
 
   const [stageHeight, setStageHeight] = useState(
     Math.max(480, windowDims.height - 110)
@@ -71,16 +75,17 @@ export const VoiceScreenShell: React.FC = () => {
 
   const handleSelectState = useCallback(
     (next: VoiceState) => {
+      const prevState = voiceState;
       setVoiceState(next);
-      if (next === 'speaking') {
+      if (next === 'speaking' && prevState !== 'speaking') {
         advanceConversationTurn();
       }
     },
-    [setVoiceState, advanceConversationTurn]
+    [voiceState, setVoiceState, advanceConversationTurn]
   );
 
   useEffect(() => {
-    if (!isDemoAutoPlaying) return;
+    if (!isDemoAutoPlaying || !isVoiceActive) return;
     const timer = setInterval(() => {
       const next = cycleVoiceState();
       if (next === 'speaking') {
@@ -88,7 +93,12 @@ export const VoiceScreenShell: React.FC = () => {
       }
     }, 2400);
     return () => clearInterval(timer);
-  }, [isDemoAutoPlaying, cycleVoiceState, advanceConversationTurn]);
+  }, [
+    isDemoAutoPlaying,
+    isVoiceActive,
+    cycleVoiceState,
+    advanceConversationTurn,
+  ]);
 
   const handlePinNote = useCallback(
     (text: string, isAiQuote: boolean) => {
@@ -109,7 +119,7 @@ export const VoiceScreenShell: React.FC = () => {
   };
 
   const isCompactViewport = stageHeight < 610;
-  const orbSize = isCompactViewport ? 196 : 236;
+  const orbSize = isCompactViewport ? 164 : 200;
 
   const badgeAnimatedStyle = useAnimatedStyle(() => {
     const progress = drawerProgress.value;
@@ -143,6 +153,7 @@ export const VoiceScreenShell: React.FC = () => {
         <View style={styles.orbRegion}>
           <GlobularOrb
             voiceState={voiceState}
+            isActive={isVoiceActive}
             drawerProgress={drawerProgress}
             onPress={handleCycleState}
             size={orbSize}
@@ -224,18 +235,18 @@ const styles = StyleSheet.create({
   },
   mainContentCompact: {
     paddingTop: 0,
-    paddingBottom: 98,
+    paddingBottom: 100,
   },
   orbRegion: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
+    gap: 2,
   },
   metaStack: {
     width: '100%',
     alignItems: 'center',
-    gap: 4,
+    gap: 2,
   },
   stateBadge: {
     flexDirection: 'row',
@@ -267,8 +278,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   stateTitleCompact: {
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 25,
+    lineHeight: 30,
   },
   stateSubtitle: {
     width: '100%',

@@ -85,9 +85,9 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   cardInner: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    gap: spacing.xs + 2,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: spacing.sm + 4,
+    gap: spacing.xs,
   },
   headerRow: {
     flexDirection: 'row',
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   },
   quote: {
     color: colors.navyPrimary,
-    fontSize: 19,
-    lineHeight: 26,
+    fontSize: 17,
+    lineHeight: 23,
   },
 });

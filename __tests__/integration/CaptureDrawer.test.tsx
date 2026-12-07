@@ -60,6 +60,13 @@ describe('CaptureDrawer (Phase 4 Integration)', () => {
       true
     );
 
+    // Empty-draft fallback also preserves AI quote metadata (isAiQuote = true)
+    await fireEvent.press(getByTestId('pin-to-journal-button'));
+    expect(onPinNote).toHaveBeenLastCalledWith(
+      'Sea-glass teal reflections over porcelain plaster.',
+      true
+    );
+
     // Expand to full notebook view and verify session notes list
     await fireEvent.press(getByTestId('capture-drawer-expand-button'));
     expect(onDetentChange).toHaveBeenCalledWith('expanded');
