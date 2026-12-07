@@ -20,10 +20,30 @@ export function clampZoom(scale: number): number {
   return Math.max(CANVAS_MIN_ZOOM, Math.min(CANVAS_MAX_ZOOM, scale));
 }
 
+export function estimateCardHeight(item: CanvasItem): number {
+  const text =
+    item.type === 'image'
+      ? (item.caption ?? item.content ?? '')
+      : (item.content ?? '');
+  const charsPerLine = Math.max(14, Math.floor((item.width - 36) / 7.2));
+  const lines = text
+    .split('\n')
+    .reduce(
+      (total, segment) => total + Math.max(1, Math.ceil(segment.length / charsPerLine)),
+      0
+    );
+  const lineHeight = item.type === 'quote' ? 30 : item.type === 'image' ? 20 : 22;
+  const textHeight = Math.max(2, lines) * lineHeight;
+
+  if (item.type === 'image') {
+    return 224 + textHeight;
+  }
+  return 104 + textHeight;
+}
+
 export function computeBoardHeight(items: CanvasItem[]): number {
   const maxBottom = items.reduce((max, item) => {
-    const heightGuess = item.type === 'image' ? 240 : 220;
-    return Math.max(max, item.y + heightGuess);
+    return Math.max(max, item.y + estimateCardHeight(item));
   }, 0);
   return Math.max(CANVAS_BOARD_HEIGHT, Math.ceil(maxBottom + 240));
 }
@@ -88,14 +108,6 @@ export function getCardSizeLabel(width: number): 'S' | 'M' | 'L' {
   if (width <= 215) return 'S';
   if (width >= 278) return 'L';
   return 'M';
-}
-
-function estimateCardHeight(item: CanvasItem): number {
-  if (item.type === 'image') {
-    return item.caption || item.content ? 226 : 184;
-  }
-  const lines = Math.max(2, Math.ceil((item.content?.length ?? 40) / 28));
-  return Math.min(260, 88 + lines * 22);
 }
 
 /**

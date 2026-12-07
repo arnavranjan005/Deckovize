@@ -8,6 +8,7 @@ import {
   computeTidyPositions,
   cycleCardTint,
   cycleCardWidth,
+  estimateCardHeight,
   getCardSizeLabel,
   shouldContractFromPinch,
   shouldExpandFromPinch,
@@ -131,6 +132,45 @@ describe('canvasGeometry (Phase 5 spatial canvas math)', () => {
     ];
     const placements = computeTidyPositions(wideItems, 24);
     expect(placements[1].x - placements[0].x).toBeGreaterThanOrEqual(324);
+  });
+
+  it('scales Tidy vertical spacing for unrestricted long notes without capping at 260px', () => {
+    const longContent = 'A warm sunlit porcelain reflection '.repeat(12);
+    const items: CanvasItem[] = [
+      {
+        id: 'long-1',
+        type: 'text',
+        x: 0,
+        y: 0,
+        width: 244,
+        rotation: 0,
+        zIndex: 1,
+        tint: 'porcelain',
+        content: longContent,
+        createdAt: '2026-12-07T00:00:00Z',
+      },
+      ...Array.from({ length: 4 }, (_, idx) => ({
+        id: `follow-${idx}`,
+        type: 'text' as const,
+        x: 0,
+        y: 0,
+        width: 244,
+        rotation: 0,
+        zIndex: idx + 2,
+        tint: 'navy' as const,
+        content: `Short card ${idx}`,
+        createdAt: `2026-12-07T00:0${idx + 1}:00Z`,
+      })),
+    ];
+
+    const longHeight = estimateCardHeight(items[0]);
+    expect(longHeight).toBeGreaterThan(360);
+
+    const placements = computeTidyPositions(items, 24);
+    const col0Follower = placements.slice(1).find((p) => p.x === 24);
+    expect(col0Follower).toBeDefined();
+    expect(col0Follower!.y).toBeGreaterThanOrEqual(placements[0].y + longHeight);
+    expect(computeBoardHeight(items)).toBeGreaterThanOrEqual(placements[0].y + longHeight);
   });
 
   it('evaluates pinch thresholds for expanding and contracting mode', () => {
