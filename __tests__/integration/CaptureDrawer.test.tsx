@@ -202,5 +202,15 @@ describe('CaptureDrawer (Phase 4 Integration)', () => {
       true,
       'turn-1'
     );
+
+    // Combining mixed-role turns (user + assistant) classifies as a standard note without single-turn attribution
+    await fireEvent.press(getByTestId('capture-turn-chip-turn-2'));
+    await fireEvent.press(getByTestId('capture-turn-chip-turn-1'));
+    await fireEvent.press(getByTestId('pin-to-journal-button'));
+    expect(onPinNote).toHaveBeenLastCalledWith(
+      'Keep it calm and porcelain\n\n“Earlier atmospheric suggestion”',
+      false,
+      undefined
+    );
   });
 });
