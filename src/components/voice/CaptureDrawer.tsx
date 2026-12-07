@@ -190,17 +190,12 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
       setCapturedTurnMeta({ text: capturedText, turnId, isAi: isAiTurn });
     } else if (!cleanPrev.includes(capturedText)) {
       const combined = `${cleanPrev}\n\n“${capturedText}”`;
-      const samePureAi =
-        capturedTurnMeta !== null &&
-        cleanPrev === capturedTurnMeta.text &&
-        capturedTurnMeta.isAi &&
-        isAiTurn;
       setDraftText(combined);
+      // Multi-turn combined drafts become unlinked synthesis notes to avoid misattributing provenance
       setCapturedTurnMeta({
         text: combined,
-        turnId:
-          samePureAi && capturedTurnMeta.turnId === turnId ? turnId : undefined,
-        isAi: samePureAi,
+        turnId: undefined,
+        isAi: false,
       });
     }
     if (detent === 'collapsed') {

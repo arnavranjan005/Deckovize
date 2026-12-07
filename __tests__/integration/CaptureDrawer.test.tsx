@@ -212,5 +212,14 @@ describe('CaptureDrawer (Phase 4 Integration)', () => {
       false,
       undefined
     );
+    // Combining two distinct assistant turns also classifies as an unlinked synthesis note
+    await fireEvent.press(getByTestId('capture-turn-chip-turn-1'));
+    await fireEvent.press(getByTestId('capture-turn-chip-turn-3'));
+    await fireEvent.press(getByTestId('pin-to-journal-button'));
+    expect(onPinNote).toHaveBeenLastCalledWith(
+      'Earlier atmospheric suggestion\n\n“Latest reflection line”',
+      false,
+      undefined
+    );
   });
 });

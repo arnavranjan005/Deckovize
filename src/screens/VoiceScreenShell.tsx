@@ -210,12 +210,10 @@ export const VoiceScreenShell: React.FC = () => {
       pinNoteToJournal(text, {
         type: isAiQuote ? 'quote' : 'text',
         tint: isAiQuote ? 'teal' : 'porcelain',
-        sourceTurnId: isAiQuote
-          ? (sourceTurnId ?? latestAssistantTurn?.id)
-          : undefined,
+        sourceTurnId: isAiQuote ? sourceTurnId : undefined,
       });
     },
-    [pinNoteToJournal, latestAssistantTurn]
+    [pinNoteToJournal]
   );
 
   const handleSaveScratchNote = useCallback(
