@@ -79,24 +79,40 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
     ).toBeVisible();
 
     // Compact card Size S/M/L visually resizes card width & image height in Compact Daily Pad
+    const moodboardCard = page.getByTestId('journal-card-card-seed-moodboard');
+    const moodboardSizeBtn = page.getByTestId('journal-card-size-card-seed-moodboard');
     await page.getByTestId('journal-card-body-card-seed-moodboard').click();
-    const compactCardM = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
-    await page.getByTestId('journal-card-size-card-seed-moodboard').click();
-    await page.waitForTimeout(380);
-    const compactCardL = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
-    await page.getByTestId('journal-card-size-card-seed-moodboard').click();
-    await page.waitForTimeout(380);
-    const compactCardS = await page.getByTestId('journal-card-card-seed-moodboard').boundingBox();
+    await moodboardSizeBtn.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+
+    const compactCardM = await moodboardCard.boundingBox();
     expect(compactCardM).not.toBeNull();
+
+    await moodboardSizeBtn.click();
+    await expect
+      .poll(async () => (await moodboardCard.boundingBox())?.width ?? 0)
+      .toBeGreaterThan((compactCardM?.width ?? 0) + 12);
+    await page.waitForTimeout(650);
+    const compactCardL = await moodboardCard.boundingBox();
     expect(compactCardL).not.toBeNull();
+
+    await moodboardSizeBtn.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await moodboardSizeBtn.click();
+    await expect
+      .poll(async () => (await moodboardCard.boundingBox())?.width ?? 9999)
+      .toBeLessThan((compactCardM?.width ?? 0) - 12);
+    await page.waitForTimeout(650);
+    const compactCardS = await moodboardCard.boundingBox();
     expect(compactCardS).not.toBeNull();
+
     if (compactCardM && compactCardL && compactCardS) {
       expect(compactCardL.width).toBeGreaterThan(compactCardM.width);
       expect(compactCardS.width).toBeLessThan(compactCardM.width);
     }
+
     // Restore M for subsequent expanded overlap assertion
-    await page.getByTestId('journal-card-size-card-seed-moodboard').click();
-    await page.waitForTimeout(380);
+    await moodboardSizeBtn.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await moodboardSizeBtn.click();
+    await page.waitForTimeout(650);
 
     // US-20: Expand to Spatial Canvas and verify seeded cards render cleanly with no overlap
     await page.getByTestId('journal-toggle-mode-button').click();
