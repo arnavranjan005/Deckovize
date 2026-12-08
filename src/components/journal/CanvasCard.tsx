@@ -224,7 +224,12 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
     }
   }, [item.content, item.caption, item.type, isEditing]);
 
+  // Set once a press turns into a drag, so the body Pressable doesn't also
+  // treat it as a tap or (on web, where its timer keeps running) a long-press edit.
+  const draggedSincePressRef = useRef(false);
+
   const handleDragStart = useCallback(() => {
+    draggedSincePressRef.current = true;
     void triggerLightHaptic();
     onSelect(item.id);
     onBringToFront(item.id);
@@ -522,8 +527,15 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
           ) : (
             <Pressable
               testID={`journal-card-body-${item.id}`}
-              onPress={handlePressCard}
-              onLongPress={handleOpenEdit}
+              onPressIn={() => {
+                draggedSincePressRef.current = false;
+              }}
+              onPress={() => {
+                if (!draggedSincePressRef.current) handlePressCard();
+              }}
+              onLongPress={() => {
+                if (!draggedSincePressRef.current) handleOpenEdit();
+              }}
             >
               <Text
                 style={[
