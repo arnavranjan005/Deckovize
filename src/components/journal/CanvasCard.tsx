@@ -208,13 +208,17 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   ]);
 
   useEffect(() => {
-    originX.value = item.x;
-    originY.value = item.y;
     cardWidthSV.value = item.width;
     boardHeightSV.value = boardHeight;
+    // Don't yank a card that is mid-drag (e.g. the board grows while dragging).
+    if (isDragging.value) return;
+    // After a drag the origin already matches (no-op); for external moves such
+    // as Tidy, glide the card to its new spot instead of jumping.
+    originX.value = withSpring(item.x, springs.switcher);
+    originY.value = withSpring(item.y, springs.switcher);
     dragX.value = 0;
     dragY.value = 0;
-  }, [item.x, item.y, item.width, boardHeight, originX, originY, cardWidthSV, boardHeightSV, dragX, dragY]);
+  }, [item.x, item.y, item.width, boardHeight, originX, originY, cardWidthSV, boardHeightSV, dragX, dragY, isDragging]);
 
   useEffect(() => {
     if (!isEditing) {
@@ -320,7 +324,13 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
       };
     }
 
+    // Position comes from the same shared values the drag writes, so dropping a
+    // card commits origin + reset drag in one UI-thread frame. Using the React
+    // item.x/y props here made the card flash back to its old spot until the
+    // store update re-rendered.
     return {
+      left: originX.value,
+      top: originY.value,
       width: animWidth.value,
       opacity: enterOpacity,
       transform: [
@@ -410,8 +420,6 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
             ? [
                 styles.expandedWrapper,
                 {
-                  left: item.x,
-                  top: item.y,
                   zIndex: item.zIndex + (isSelected ? 500 : 0),
                 },
               ]
