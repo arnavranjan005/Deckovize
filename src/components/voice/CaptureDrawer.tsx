@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   runOnJS,
   SharedValue,
+  useAnimatedKeyboard,
   useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
@@ -165,9 +166,22 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
     [panStartY, startDetentSV, currentDetentSV, metricsSV, translateY, commitDetent]
   );
 
-  const drawerAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
-  }));
+  // On Android (edge-to-edge) the window doesn't resize for the keyboard, so the
+  // KeyboardAvoidingView below can't help a translated sheet. Lift the whole
+  // drawer by the keyboard height instead so the draft input stays visible.
+  // The translucent flags stop Reanimated from re-applying system-bar insets,
+  // which would otherwise push the whole edge-to-edge layout down on Android.
+  const keyboard = useAnimatedKeyboard({
+    isStatusBarTranslucentAndroid: true,
+    isNavigationBarTranslucentAndroid: true,
+  });
+
+  const drawerAnimatedStyle = useAnimatedStyle(() => {
+    const kbHeight = (keyboard.height as SharedValue<number> | undefined)?.value ?? 0;
+    return {
+      transform: [{ translateY: translateY.value - kbHeight }],
+    };
+  });
 
   const chipAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: chipPopScale.value }],
