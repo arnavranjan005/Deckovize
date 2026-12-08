@@ -117,6 +117,7 @@ export const JournalScreen: React.FC = () => {
   const pinchStart = useSharedValue({ tx: 0, ty: 0, fx: 0, fy: 0 });
   const pinchLastSpread = useSharedValue(1);
   const pinchPrevScale = useSharedValue(1);
+  const boardPinchActive = useSharedValue(false);
   const viewportSV = useSharedValue({ width: 390, height: 640 });
   const boardHeightSV = useSharedValue(boardHeight);
 
@@ -382,6 +383,11 @@ export const JournalScreen: React.FC = () => {
           pinchStartScale.value = boardScale.value;
           pinchStart.value = { tx: 0, ty: 0, fx: event.focalX, fy: event.focalY };
           pinchPrevScale.value = event.scale;
+          boardPinchActive.value = true;
+        })
+        .onFinalize(() => {
+          'worklet';
+          boardPinchActive.value = false;
         })
         .onUpdate((event) => {
           'worklet';
@@ -426,7 +432,7 @@ export const JournalScreen: React.FC = () => {
             runOnJS(handleContractFromPinch)();
           }
         }),
-    [journalMode, pinchStartScale, pinchStart, pinchLastSpread, pinchPrevScale, boardScale, boardTranslateX, boardTranslateY, viewportSV, boardHeightSV, syncZoomPercent, handleContractFromPinch]
+    [journalMode, pinchStartScale, pinchStart, pinchLastSpread, pinchPrevScale, boardPinchActive, boardScale, boardTranslateX, boardTranslateY, viewportSV, boardHeightSV, syncZoomPercent, handleContractFromPinch]
   );
 
   const spatialBoardGesture = useMemo(
@@ -789,6 +795,8 @@ export const JournalScreen: React.FC = () => {
                     entranceAt={entranceTimes[item.id]}
                     isExpanded
                     boardZoom={boardScale}
+                    boardPinchGesture={boardPinchGesture}
+                    boardPinchActive={boardPinchActive}
                     boardHeight={boardHeight}
                     isSelected={selectedCardId === item.id}
                     transitionDelta={transitionDeltas[item.id]}

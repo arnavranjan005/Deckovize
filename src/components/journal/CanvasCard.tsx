@@ -16,7 +16,7 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSpring,
-  ZoomOut,
+  withTiming,
 } from 'react-native-reanimated';
 import { CanvasCardTint, CanvasItem } from '../../types/app';
 import { colors, radii, shadows, spacing, springs } from '../../theme/tokens';
@@ -58,6 +58,9 @@ export interface CanvasCardProps {
   isExpanded: boolean;
   compactMaxWidth?: number;
   boardZoom: SharedValue<number>;
+  /** The board's pinch: a card drag runs alongside it and yields while it's active. */
+  boardPinchGesture?: ReturnType<typeof Gesture.Pinch>;
+  boardPinchActive?: SharedValue<boolean>;
   boardHeight?: number;
   isSelected: boolean;
   transitionDelta?: CardTransitionDelta;
@@ -76,6 +79,8 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   isExpanded,
   compactMaxWidth = 340,
   boardZoom,
+  boardPinchGesture,
+  boardPinchActive,
   boardHeight = CANVAS_BOARD_HEIGHT,
   isSelected,
   transitionDelta,
@@ -248,27 +253,43 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
     [item.id, onUpdateItem]
   );
 
-  const panGesture = useMemo(
-    () =>
-      Gesture.Pan()
+  const dragCancelled = useSharedValue(false);
+
+  const panGesture = useMemo(() => {
+    const pan = Gesture.Pan()
         .enabled(isExpanded && !isEditing)
         .minDistance(4)
         // One finger drags a card; two fingers fall through to the board pinch.
         .maxPointers(1)
         .onStart(() => {
           'worklet';
+          dragCancelled.value = false;
           isDragging.value = true;
           liftScale.value = withSpring(1.04, springs.tactile);
           runOnJS(handleDragStart)();
         })
         .onUpdate((event) => {
           'worklet';
+          // Fingers on two different cards only show this card one finger, so
+          // it can start a drag; once the board pinch takes over, let go.
+          if (boardPinchActive?.value || dragCancelled.value) {
+            dragCancelled.value = true;
+            dragX.value = withSpring(0, springs.tactile);
+            dragY.value = withSpring(0, springs.tactile);
+            return;
+          }
           const zoom = Math.max(0.5, boardZoom.value);
           dragX.value = event.translationX / zoom;
           dragY.value = event.translationY / zoom;
         })
         .onEnd(() => {
           'worklet';
+          if (dragCancelled.value) {
+            dragCancelled.value = false;
+            isDragging.value = false;
+            liftScale.value = withSpring(1, springs.tactile);
+            return;
+          }
           const clamped = clampCardPosition(
             originX.value + dragX.value,
             originY.value + dragY.value,
@@ -291,8 +312,9 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
             dragY.value = withSpring(0, springs.tactile);
             liftScale.value = withSpring(1, springs.tactile);
           }
-        }),
-    [
+        });
+    return boardPinchGesture ? pan.simultaneousWithExternalGesture(boardPinchGesture) : pan;
+  }, [
       isExpanded,
       isEditing,
       isDragging,
@@ -306,8 +328,10 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
       boardHeightSV,
       handleDragStart,
       handleDragEnd,
-    ]
-  );
+      boardPinchGesture,
+      boardPinchActive,
+      dragCancelled,
+    ]);
 
   const animatedContainerStyle = useAnimatedStyle(() => {
     const e = entrance.value;
@@ -405,9 +429,14 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
     });
   };
 
+  // Shrink and fade the card out (reusing the entrance curve in reverse), then
+  // remove it, instead of blinking it out of the board.
   const handleRemove = () => {
     void triggerLightHaptic();
-    onRemoveItem(item.id);
+    const id = item.id;
+    entrance.value = withTiming(0, { duration: 220 }, (finished) => {
+      if (finished) runOnJS(onRemoveItem)(id);
+    });
   };
 
   const imageSource = item.type === 'image' ? resolveCardImageSource(item) : null;
@@ -415,8 +444,6 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   return (
     <GestureDetector gesture={panGesture}>
       <Animated.View
-        // Removing a card shrinks and fades it instead of blinking it out.
-        exiting={ZoomOut.duration(240)}
         onLayout={(event) => {
           onCardLayout?.(item.id, event.nativeEvent.layout);
         }}
