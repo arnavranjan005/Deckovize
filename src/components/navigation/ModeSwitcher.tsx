@@ -129,8 +129,8 @@ const styles = StyleSheet.create({
   wrapper: {
     alignSelf: 'center',
     flexShrink: 1,
-    minWidth: 168,
-    maxWidth: 232,
+    minWidth: 184,
+    maxWidth: 264,
   },
   glassContent: {
     padding: 4,

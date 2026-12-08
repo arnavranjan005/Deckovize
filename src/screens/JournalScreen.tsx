@@ -36,6 +36,7 @@ import { formatJournalDateLabel } from '../data/seedContent';
 import {
   CANVAS_BOARD_WIDTH,
   CANVAS_DEFAULT_ZOOM,
+  CANVAS_MIN_ZOOM,
   CARD_TINT_ORDER,
   CardRect,
   CardTransitionDelta,
@@ -114,6 +115,8 @@ export const JournalScreen: React.FC = () => {
   const panStartY = useSharedValue(0);
   const pinchStartScale = useSharedValue(CANVAS_DEFAULT_ZOOM);
   const pinchStart = useSharedValue({ tx: 0, ty: 0, fx: 0, fy: 0 });
+  const pinchLastSpread = useSharedValue(1);
+  const pinchPrevScale = useSharedValue(1);
   const viewportSV = useSharedValue({ width: 390, height: 640 });
   const boardHeightSV = useSharedValue(boardHeight);
 
@@ -314,8 +317,7 @@ export const JournalScreen: React.FC = () => {
     }
   };
 
-  const compactPinchFired = useSharedValue(false);
-  const compactPinchGesture = useMemo(
+  const compactPinchFired = useSharedValue(false);  const compactPinchGesture = useMemo(
     () =>
       Gesture.Pinch()
         .enabled(journalMode === 'compact')
@@ -378,24 +380,28 @@ export const JournalScreen: React.FC = () => {
         .onStart((event) => {
           'worklet';
           pinchStartScale.value = boardScale.value;
-          pinchStart.value = {
-            tx: boardTranslateX.value,
-            ty: boardTranslateY.value,
-            fx: event.focalX,
-            fy: event.focalY,
-          };
+          pinchStart.value = { tx: 0, ty: 0, fx: event.focalX, fy: event.focalY };
+          pinchPrevScale.value = event.scale;
         })
         .onUpdate((event) => {
           'worklet';
-          const next = clampZoom(pinchStartScale.value * event.scale);
-          // Zoom around the point between the fingers (board scales from its
-          // top-left), and let a two-finger drift pan the board at the same time.
-          const s0 = pinchStartScale.value;
-          const st = pinchStart.value;
-          const ratio = next / s0;
+          // Incremental: apply only the change since the last frame, keeping the
+          // board point under the fingers fixed (the board scales from its
+          // top-left) and letting a two-finger drift pan it. Android reports
+          // `scale` from first touch, not from activation, so absolute math drifts.
+          // When one finger lifts, a last update arrives with the focal point
+          // jumped to the remaining finger; following it would shove the board.
+          if (event.numberOfPointers < 2) return;
+          const prevZoom = boardScale.value;
+          const step = event.scale / Math.max(0.0001, pinchPrevScale.value);
+          pinchPrevScale.value = event.scale;
+          const next = clampZoom(prevZoom * step);
+          const ratio = next / prevZoom;
+          const prev = pinchStart.value;
+          pinchStart.value = { tx: 0, ty: 0, fx: event.focalX, fy: event.focalY };
           const clamped = clampBoardPan(
-            event.focalX - (st.fx - st.tx) * ratio,
-            event.focalY - (st.fy - st.ty) * ratio,
+            event.focalX - (prev.fx - boardTranslateX.value) * ratio,
+            event.focalY - (prev.fy - boardTranslateY.value) * ratio,
             next,
             viewportSV.value.width,
             viewportSV.value.height,
@@ -404,16 +410,23 @@ export const JournalScreen: React.FC = () => {
           boardScale.value = next;
           boardTranslateX.value = clamped.x;
           boardTranslateY.value = clamped.y;
+          pinchLastSpread.value = event.scale;
           runOnJS(syncZoomPercent)(next);
         })
-        .onEnd((event) => {
+        .onEnd(() => {
           'worklet';
-          const combinedScale = clampZoom(pinchStartScale.value * event.scale);
-          if (shouldContractFromPinch(combinedScale)) {
+          // Fold back to the pad only when the fingers actually pinched together
+          // and the board bottomed out at its smallest zoom. The end event's own
+          // scale isn't reliable on Android, and the fitted board can already sit
+          // below the contract threshold, so any pinch used to fold it away.
+          const pinchedIn = shouldContractFromPinch(pinchLastSpread.value);
+          const atMinZoom = boardScale.value <= CANVAS_MIN_ZOOM * 1.12;
+          pinchLastSpread.value = 1;
+          if (pinchedIn && atMinZoom) {
             runOnJS(handleContractFromPinch)();
           }
         }),
-    [journalMode, pinchStartScale, pinchStart, boardScale, boardTranslateX, boardTranslateY, viewportSV, boardHeightSV, syncZoomPercent, handleContractFromPinch]
+    [journalMode, pinchStartScale, pinchStart, pinchLastSpread, pinchPrevScale, boardScale, boardTranslateX, boardTranslateY, viewportSV, boardHeightSV, syncZoomPercent, handleContractFromPinch]
   );
 
   const spatialBoardGesture = useMemo(

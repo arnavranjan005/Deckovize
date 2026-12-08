@@ -16,6 +16,7 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSpring,
+  ZoomOut,
 } from 'react-native-reanimated';
 import { CanvasCardTint, CanvasItem } from '../../types/app';
 import { colors, radii, shadows, spacing, springs } from '../../theme/tokens';
@@ -414,6 +415,8 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   return (
     <GestureDetector gesture={panGesture}>
       <Animated.View
+        // Removing a card shrinks and fades it instead of blinking it out.
+        exiting={ZoomOut.duration(240)}
         onLayout={(event) => {
           onCardLayout?.(item.id, event.nativeEvent.layout);
         }}
