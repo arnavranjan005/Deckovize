@@ -1,6 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
+  Easing,
   SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -9,7 +10,6 @@ import Animated, {
 import { VoiceState } from '../../types/app';
 import { colors, radii, spacing } from '../../theme/tokens';
 import { fontFamilies, typography } from '../../theme/typography';
-import { GlassSurface } from '../ui/GlassSurface';
 import { triggerLightHaptic } from '../../utils/haptics';
 
 export interface TranscriptPillProps {
@@ -22,85 +22,94 @@ export interface TranscriptPillProps {
   onOpenHistory?: () => void;
 }
 
-const STATE_KICKER: Record<VoiceState, string> = {
-  idle: 'Vizzy · Ready',
-  listening: 'Vizzy · Listening',
-  thinking: 'Vizzy · Synthesizing',
-  speaking: 'Vizzy · Speaking',
+/** Milliseconds between consecutive words appearing — roughly speech cadence. */
+const WORD_STAGGER_MS = 62;
+
+interface RevealWordProps {
+  word: string;
+  index: number;
+  progress: SharedValue<number>;
+}
+
+const RevealWord: React.FC<RevealWordProps> = ({ word, index, progress }) => {
+  const style = useAnimatedStyle(() => {
+    // Each word fades/rises over ~1.6 "word slots" so the reveal feels like a
+    // soft wave travelling through the sentence rather than a typewriter.
+    const local = Math.max(0, Math.min(1, (progress.value - index) / 1.6));
+    return {
+      opacity: local,
+      transform: [{ translateY: (1 - local) * 6 }],
+    };
+  });
+
+  return (
+    <Animated.Text
+      importantForAccessibility="no"
+      style={[typography.editorialQuote, styles.word, style]}
+    >
+      {word}
+    </Animated.Text>
+  );
 };
 
+/**
+ * Floating editorial caption for the voice conversation. Deliberately not a
+ * chat bubble: the latest AI line sits directly on the backdrop in serif,
+ * revealed word-by-word as Vizzy "speaks", with the user's last utterance as a
+ * quiet sans line above it.
+ */
 export const TranscriptPill: React.FC<TranscriptPillProps> = ({
   text,
   userText,
   turnCount = 0,
   voiceState,
-  speakerLabel,
   drawerProgress,
   onOpenHistory,
 }) => {
-  const fade = useSharedValue(1);
-  const rise = useSharedValue(0);
+  const words = useMemo(
+    () => text.split(/\s+/).filter((w) => w.length > 0),
+    [text]
+  );
+  const reveal = useSharedValue(words.length + 2);
+  const userFade = useSharedValue(1);
 
   useEffect(() => {
-    fade.value = 0.25;
-    rise.value = 6;
-    fade.value = withTiming(1, { duration: 280 });
-    rise.value = withTiming(0, { duration: 280 });
-  }, [text, userText, voiceState, fade, rise]);
+    reveal.value = 0;
+    reveal.value = withTiming(words.length + 2, {
+      duration: (words.length + 2) * WORD_STAGGER_MS,
+      easing: Easing.linear,
+    });
+  }, [text, words.length, reveal]);
+
+  useEffect(() => {
+    userFade.value = 0;
+    userFade.value = withTiming(1, { duration: 360, easing: Easing.out(Easing.cubic) });
+  }, [userText, userFade]);
 
   const containerStyle = useAnimatedStyle(() => {
     const progress = drawerProgress ? drawerProgress.value : 0;
-    const hideFactor = Math.max(
-      0,
-      Math.min(1, 1 - Math.max(0, progress - 0.35) * 1.4)
-    );
+    const hideFactor = Math.max(0, Math.min(1, 1 - progress * 1.6));
     return {
-      opacity: fade.value * hideFactor,
-      transform: [{ translateY: rise.value - Math.min(progress, 1) * 10 }],
+      opacity: hideFactor,
+      transform: [{ translateY: progress * 18 }],
     };
   });
 
+  const userStyle = useAnimatedStyle(() => ({
+    opacity: userFade.value,
+    transform: [{ translateY: (1 - userFade.value) * 4 }],
+  }));
+
+  const isThinking = voiceState === 'thinking';
+
   return (
-    <Animated.View style={[styles.wrap, containerStyle]}>
-      <GlassSurface
-        testID="transcript-pill"
-        variant="elevated"
-        borderRadius={radii.card}
-        style={styles.card}
-        contentStyle={styles.cardInner}
-      >
-        <View style={styles.headerRow}>
-          <View style={styles.kickerRow}>
-            <View
-              style={[
-                styles.dot,
-                voiceState === 'speaking' && styles.dotActive,
-              ]}
-            />
-            <Text style={[typography.label, styles.kicker]}>
-              {speakerLabel ?? STATE_KICKER[voiceState]}
-            </Text>
-          </View>
-
-          {onOpenHistory && turnCount > 0 ? (
-            <Pressable
-              testID="transcript-history-toggle"
-              accessibilityRole="button"
-              accessibilityLabel={`Open conversation history, ${turnCount} turns`}
-              onPress={() => {
-                void triggerLightHaptic();
-                onOpenHistory();
-              }}
-              style={styles.historyChip}
-            >
-              <Text style={[typography.caption, styles.historyChipText]}>
-                History ({turnCount})
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        {userText ? (
+    <Animated.View
+      testID="transcript-pill"
+      style={[styles.wrap, containerStyle]}
+      pointerEvents="box-none"
+    >
+      {userText ? (
+        <Animated.View style={userStyle}>
           <Text
             testID="latest-user-utterance"
             numberOfLines={1}
@@ -108,16 +117,43 @@ export const TranscriptPill: React.FC<TranscriptPillProps> = ({
           >
             You: {userText}
           </Text>
-        ) : null}
+        </Animated.View>
+      ) : null}
 
-        <Text
-          testID="latest-ai-reflection"
-          numberOfLines={3}
-          style={[typography.editorialQuote, styles.quote]}
+      <View
+        testID="latest-ai-reflection"
+        accessible
+        accessibilityRole="text"
+        accessibilityLabel={text}
+        style={[styles.quoteRow, isThinking && styles.quoteRowDimmed]}
+      >
+        {words.map((word, i) => (
+          <RevealWord
+            key={`${text.length}-${i}-${word}`}
+            word={word}
+            index={i}
+            progress={reveal}
+          />
+        ))}
+      </View>
+
+      {onOpenHistory && turnCount > 0 ? (
+        <Pressable
+          testID="transcript-history-toggle"
+          accessibilityRole="button"
+          accessibilityLabel={`Open conversation history, ${turnCount} turns`}
+          hitSlop={10}
+          onPress={() => {
+            void triggerLightHaptic();
+            onOpenHistory();
+          }}
+          style={({ pressed }) => [styles.historyLink, pressed && styles.historyLinkPressed]}
         >
-          {text}
-        </Text>
-      </GlassSurface>
+          <Text style={[typography.caption, styles.historyLinkText]}>
+            History ({turnCount})
+          </Text>
+        </Pressable>
+      ) : null}
     </Animated.View>
   );
 };
@@ -125,58 +161,46 @@ export const TranscriptPill: React.FC<TranscriptPillProps> = ({
 const styles = StyleSheet.create({
   wrap: {
     width: '100%',
-  },
-  card: {
-    width: '100%',
-  },
-  cardInner: {
-    paddingHorizontal: spacing.md + 2,
-    paddingVertical: spacing.sm + 4,
-    gap: spacing.xs,
-  },
-  headerRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.xs,
-  },
-  kickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: radii.pill,
-    backgroundColor: colors.tealDeep,
-  },
-  dotActive: {
-    backgroundColor: colors.tealGlow,
-  },
-  kicker: {
-    color: colors.tealDeep,
-    fontSize: 11,
-  },
-  historyChip: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 3,
-    borderRadius: radii.pill,
-    backgroundColor: colors.navySubtle,
-  },
-  historyChipText: {
-    color: colors.navyPrimary,
-    fontSize: 11,
-    fontFamily: fontFamilies.sansSemiBold,
+    gap: spacing.xs + 2,
+    paddingHorizontal: spacing.sm,
   },
   userLine: {
     color: colors.navyMuted,
     fontFamily: fontFamilies.sansMedium,
-    fontSize: 12,
+    fontSize: 13,
+    textAlign: 'center',
+    maxWidth: 320,
   },
-  quote: {
+  quoteRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: 6,
+    maxWidth: 340,
+    minHeight: 60,
+  },
+  quoteRowDimmed: {
+    opacity: 0.45,
+  },
+  word: {
     color: colors.navyPrimary,
-    fontSize: 17,
-    lineHeight: 23,
+    fontSize: 22,
+    lineHeight: 29,
+  },
+  historyLink: {
+    marginTop: 2,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+  },
+  historyLinkPressed: {
+    backgroundColor: colors.navySubtle,
+  },
+  historyLinkText: {
+    color: colors.tealDeep,
+    fontFamily: fontFamilies.sansSemiBold,
+    fontSize: 12,
+    letterSpacing: 0.3,
   },
 });

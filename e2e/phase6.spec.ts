@@ -13,7 +13,7 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
       }
     });
 
-    await page.goto('/');
+    await page.goto('/?dev=1');
 
     // US-21: Verify healthy animation frame cadence on Voice screen while orb & backdrop animate
     await expect(page.getByTestId('voice-screen-shell')).toBeVisible();
@@ -193,9 +193,9 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
     await page.getByTestId('capture-drawer-collapse-button').click();
     await expect(page.getByTestId('voice-draft-input')).toBeHidden();
 
-    const reflectionBeforeDemo = await page
+    const reflectionBeforeDemo = (await page
       .getByTestId('latest-ai-reflection')
-      .innerText();
+      .getAttribute('aria-label')) ?? '';
     await page.getByTestId('voice-states-toggle').click();
     await page.getByTestId('voice-demo-toggle').click();
     await page.waitForTimeout(2600);

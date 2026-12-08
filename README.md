@@ -2,7 +2,7 @@
 
 Tactile light-mode glassmorphic prototype built with **Expo (React Native + Web + Android)** around two connected experiences: **Voice-Mode AI (Vizzy)** and an **Expandable Multimodal Digital Journal**.
 
-## Current Status (Phases 0–6)
+## Current Status (Phases 0–6 + hero polish)
 
 - **Phase 0:** Expo TypeScript workspace, brand audit (`docs/BRAND_AUDIT.md`), Jest + RNTL test suite, Playwright E2E spec, and GitHub Actions CI/Release pipeline.
 - **Phase 1:** Light-mode porcelain/navy/icy-teal design system (`src/theme/tokens.ts`, `src/theme/typography.ts`) and primitives (`GlassSurface`, `TactileButton`, `AmbientBackdrop`) + in-app **UI Kit** preview.
@@ -11,6 +11,12 @@ Tactile light-mode glassmorphic prototype built with **Expo (React Native + Web 
 - **Phase 4:** Gesture-driven 3-detent `CaptureDrawer` (`collapsed`, `half` Co-Pilot mode, `expanded` notebook) with linked orb resize/lift, `"Capture last AI thought"` chip, and atomic Voice-to-Journal pinning.
 - **Phase 5:** Expandable Multimodal Digital Journal (`src/screens/JournalScreen.tsx`, `CanvasCard.tsx`, `ImagePickerSheet.tsx`, `JournalActionBar.tsx`) with Compact Daily Pad ↔ Expanded Spatial Canvas (`Pan` + `Pinch` zoom, dotted grid), freeform card dragging & `zIndex` lift, inline editing/tint/size controls, curated & `expo-image-picker` moodboard cards, and `Tidy` layout.
 - **Phase 6:** Extracted cohesive seed data (`src/data/seedContent.ts`) with 5 non-overlapping curated cards (including 2 moodboard images), warm 3-turn Deckoviz conversation, dynamic daily header, shadow-unclipped `GlassSurface`, zero-shift floating toast overlay, fixed tab-transition spring, single-tick haptic deduplication, memoized `CanvasCard`, and frame-cadence E2E checks (`e2e/phase6.spec.ts`).
+
+- **Hero polish:** The orb is sized from the stage (≈ 90% of width on iPhone 14) with drifting inner light lobes, subsurface glow and a fresnel rim. The voice screen drops the title/subtitle in favour of a quiet state badge and an unboxed serif caption revealed word-by-word. The orb lands in the free band above the Capture drawer at each detent and stays fully visible when the notebook is expanded. The half-detent drawer measures its header so Save/Pin always sit on screen, and the conversation strip has an edge fade. The journal canvas opens fit-to-view (whole board framed; **Fit** re-frames), newly pinned cards spring in the first time they're seen, and a porcelain scrim sits behind the floating action bar.
+
+### Demo / dev controls
+
+The **UI Kit** button and the manual orb **States** tray are hidden by default so screen recordings stay clean. Long-press the orb (~0.7s) to toggle them, or open the web build with `?dev=1`.
 
 ## Local Lightweight Verification
 

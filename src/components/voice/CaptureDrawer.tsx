@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   runOnJS,
   SharedValue,
@@ -80,6 +81,7 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
   } | null>(null);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [editingNoteText, setEditingNoteText] = useState('');
+  const [headerHeight, setHeaderHeight] = useState(72);
 
   const metrics = useMemo(
     () => computeDrawerMetrics(stageHeight, bottomInset),
@@ -271,7 +273,13 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
         contentStyle={styles.sheetInner}
       >
         <GestureDetector gesture={panGesture}>
-          <View style={styles.dragZone}>
+          <View
+            style={styles.dragZone}
+            onLayout={(e) => {
+              const h = Math.round(e.nativeEvent.layout.height);
+              if (h > 0 && Math.abs(h - headerHeight) > 1) setHeaderHeight(h);
+            }}
+          >
             <Pressable
               testID="capture-drawer-handle"
               accessibilityRole="button"
@@ -310,11 +318,13 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
             ) : (
               <View style={styles.expandedHeader}>
                 <View>
-                  <Text style={[typography.label, styles.headerKicker]}>
-                    {detent === 'half' ? 'Co-Pilot Capture' : 'Voice Notebook'}
-                  </Text>
+                  {detent === 'expanded' ? (
+                    <Text style={[typography.label, styles.headerKicker]}>
+                      Voice Notebook
+                    </Text>
+                  ) : null}
                   <Text style={[typography.heading, styles.headerTitle]}>
-                    Capture & Pin
+                    {detent === 'half' ? 'Capture' : 'Capture & Pin'}
                   </Text>
                 </View>
                 <View style={styles.headerActions}>
@@ -363,7 +373,12 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
             style={[
               styles.bodyWrap,
               detent === 'half' && {
-                maxHeight: Math.max(160, metrics.drawerHeight - metrics.halfY - 76),
+                // Visible sheet height at the half detent minus the measured header,
+                // so the CTA row always lands fully on screen.
+                maxHeight: Math.max(
+                  160,
+                  metrics.drawerHeight - metrics.halfY - headerHeight - spacing.xs
+                ),
               },
             ]}
           >
@@ -371,33 +386,40 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
               contentContainerStyle={[
                 styles.bodyScroll,
                 detent === 'half' && styles.bodyScrollHalf,
-                { paddingBottom: Math.max(spacing.xl, bottomInset + spacing.md) },
+                {
+                  paddingBottom:
+                    detent === 'half'
+                      ? spacing.md
+                      : Math.max(spacing.xl, bottomInset + spacing.md),
+                },
               ]}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <Animated.View style={chipAnimatedStyle}>
-                <Pressable
-                  testID="capture-ai-thought-chip"
-                  accessibilityRole="button"
-                  onPress={handleCaptureAiThought}
-                  style={[
-                    styles.captureChip,
-                    detent === 'half' && styles.captureChipHalf,
-                  ]}
-                >
-                  <View style={styles.captureChipDot} />
-                  <Text style={[typography.button, styles.captureChipText]}>
-                    Capture last AI thought
-                  </Text>
-                </Pressable>
-              </Animated.View>
 
-              {recentTurns.length > 0 ? (
+              {(
                 <View style={styles.turnPickerSection}>
-                  <Text style={[typography.label, styles.notesKicker]}>
-                    From conversation
-                  </Text>
+                  <View style={styles.turnPickerHeader}>
+                    <Text style={[typography.label, styles.notesKicker]}>
+                      From conversation
+                    </Text>
+                    <Animated.View style={chipAnimatedStyle}>
+                      <Pressable
+                        testID="capture-ai-thought-chip"
+                        accessibilityRole="button"
+                        accessibilityLabel="Capture last AI thought"
+                        onPress={handleCaptureAiThought}
+                        style={styles.captureChip}
+                      >
+                        <View style={styles.captureChipDot} />
+                        <Text style={[typography.button, styles.captureChipText]}>
+                          Capture latest
+                        </Text>
+                      </Pressable>
+                    </Animated.View>
+                  </View>
+                  {recentTurns.length > 0 ? (
+                  <View style={styles.stripWrap}>
                   <ScrollView
                     horizontal
                     testID="capture-conversation-strip"
@@ -431,8 +453,17 @@ export const CaptureDrawer: React.FC<CaptureDrawerProps> = ({
                       </Pressable>
                     ))}
                   </ScrollView>
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={['rgba(248, 251, 253, 0)', 'rgba(248, 251, 253, 0.96)']}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={styles.stripFade}
+                  />
+                  </View>
+                  ) : null}
                 </View>
-              ) : null}
+              )}
 
               <TextInput
                 testID="voice-draft-input"
@@ -716,16 +747,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: spacing.xs + 2,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
+    gap: 6,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 5,
     borderRadius: radii.pill,
     backgroundColor: colors.tealWash,
     borderWidth: 1,
     borderColor: 'rgba(43, 184, 196, 0.4)',
   },
-  captureChipHalf: {
-    paddingVertical: 5,
+  turnPickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  stripWrap: {
+    position: 'relative',
+  },
+  stripFade: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: 36,
   },
   captureChipDot: {
     width: 7,
@@ -735,7 +779,7 @@ const styles = StyleSheet.create({
   },
   captureChipText: {
     color: colors.navyPrimary,
-    fontSize: 13,
+    fontSize: 12,
   },
   input: {
     minHeight: 86,
@@ -792,7 +836,7 @@ const styles = StyleSheet.create({
   },
   turnChipRow: {
     gap: spacing.xs + 2,
-    paddingRight: spacing.sm,
+    paddingRight: spacing.xl,
   },
   turnChip: {
     maxWidth: 200,

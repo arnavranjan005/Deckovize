@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { JournalMode } from '../../types/app';
 import { radii, shadows, spacing } from '../../theme/tokens';
 import { GlassSurface } from '../ui/GlassSurface';
@@ -24,6 +25,16 @@ export const JournalActionBar: React.FC<JournalActionBarProps> = ({
 
   return (
     <View testID="journal-action-bar-wrap" style={styles.wrapper} pointerEvents="box-none">
+      {!isExpanded ? (
+        // Soft porcelain scrim so scrolling cards dissolve under the floating
+        // bar instead of colliding with it.
+        <LinearGradient
+          pointerEvents="none"
+          colors={['rgba(246, 249, 252, 0)', 'rgba(246, 249, 252, 0.88)', 'rgba(246, 249, 252, 0.98)']}
+          locations={[0, 0.55, 1]}
+          style={styles.scrim}
+        />
+      ) : null}
       <GlassSurface
         testID="journal-action-bar"
         variant="elevated"
@@ -81,6 +92,13 @@ const styles = StyleSheet.create({
     bottom: spacing.sm,
     alignItems: 'center',
     zIndex: 40,
+  },
+  scrim: {
+    position: 'absolute',
+    left: -spacing.sm,
+    right: -spacing.sm,
+    bottom: -spacing.sm,
+    height: 132,
   },
   bar: {
     maxWidth: '100%',

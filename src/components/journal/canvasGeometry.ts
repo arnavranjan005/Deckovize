@@ -1,6 +1,6 @@
 import { CanvasCardTint, CanvasItem } from '../../types/app';
 
-export const CANVAS_MIN_ZOOM = 0.6;
+export const CANVAS_MIN_ZOOM = 0.4;
 export const CANVAS_MAX_ZOOM = 2.0;
 export const CANVAS_DEFAULT_ZOOM = 1.0;
 export const CANVAS_BOARD_WIDTH = 1200;
@@ -288,4 +288,52 @@ export function computeCardTransitionDelta(params: {
     fromRotation: toExpanded ? 0 : item.rotation,
     transitionKey,
   };
+}
+
+export interface BoardFitTransform {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/**
+ * Computes a top-left-origin board transform that frames every card inside the
+ * given viewport (with padding), never zooming in past 100%. Used when the
+ * journal expands so the whole board is visible as an overview first.
+ */
+export function computeBoardFitTransform(
+  items: readonly CanvasItem[],
+  viewportWidth: number,
+  viewportHeight: number,
+  padding = 20
+): BoardFitTransform {
+  if (items.length === 0 || viewportWidth <= 0 || viewportHeight <= 0) {
+    return { x: 0, y: 0, zoom: CANVAS_DEFAULT_ZOOM };
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const item of items) {
+    minX = Math.min(minX, item.x);
+    minY = Math.min(minY, item.y);
+    maxX = Math.max(maxX, item.x + item.width);
+    maxY = Math.max(maxY, item.y + estimateCardHeight(item));
+  }
+  const boundsW = Math.max(1, maxX - minX);
+  const boundsH = Math.max(1, maxY - minY);
+  const zoom = clampZoom(
+    Math.min(
+      CANVAS_DEFAULT_ZOOM,
+      (viewportWidth - padding * 2) / boundsW,
+      (viewportHeight - padding * 2) / boundsH
+    )
+  );
+  const x = (viewportWidth - boundsW * zoom) / 2 - minX * zoom;
+  const fittedH = boundsH * zoom;
+  const y =
+    fittedH < viewportHeight - padding * 2
+      ? (viewportHeight - fittedH) / 2 - minY * zoom
+      : padding - minY * zoom;
+  return { x: Math.round(x), y: Math.round(y), zoom };
 }

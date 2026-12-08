@@ -24,6 +24,22 @@ describe('Voice-to-Journal cross-experience integration (Phases 2–4)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     appStore.getState().resetStore();
+    // Demo/dev affordances (UI Kit, manual orb states) are hidden by default;
+    // these flows exercise them, so switch them on explicitly.
+    appStore.getState().setShowDevTools(true);
+  });
+
+  it('hides dev affordances by default and reveals them on a long-press of the orb', async () => {
+    appStore.getState().setShowDevTools(false);
+    const { getByTestId, queryByTestId } = await renderApp();
+
+    expect(queryByTestId('open-ui-kit-button')).toBeNull();
+    expect(queryByTestId('voice-states-toggle')).toBeNull();
+
+    await fireEvent(getByTestId('living-orb-button'), 'longPress');
+    expect(appStore.getState().showDevTools).toBe(true);
+    expect(getByTestId('open-ui-kit-button')).toBeTruthy();
+    expect(getByTestId('voice-states-toggle')).toBeTruthy();
   });
 
   it('cycles orb state, opens CaptureDrawer in Co-Pilot mode, captures AI & custom notes, and renders them in Journal', async () => {

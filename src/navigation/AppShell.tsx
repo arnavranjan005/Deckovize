@@ -26,6 +26,7 @@ export const AppShell: React.FC = () => {
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const dismissToast = useAppStore((s) => s.dismissToast);
   const setShowDesignKitPreview = useAppStore((s) => s.setShowDesignKitPreview);
+  const showDevTools = useAppStore((s) => s.showDevTools);
 
   const voiceProgress = useSharedValue(activeTab === 'voice' ? 1 : 0);
 
@@ -83,18 +84,22 @@ export const AppShell: React.FC = () => {
                 unreadJournalCount={unreadJournalCount}
                 onSelectTab={setActiveTab}
               />
-              <Pressable
-                testID="open-ui-kit-button"
-                accessibilityRole="button"
-                accessibilityLabel="Open UI Kit preview"
-                onPress={() => {
-                  void triggerLightHaptic();
-                  setShowDesignKitPreview(true);
-                }}
-                style={styles.kitPill}
-              >
-                <Text style={[typography.caption, styles.kitPillText]}>UI Kit</Text>
-              </Pressable>
+              {showDevTools ? (
+                <Pressable
+                  testID="open-ui-kit-button"
+                  accessibilityRole="button"
+                  accessibilityLabel="Open UI Kit preview"
+                  onPress={() => {
+                    void triggerLightHaptic();
+                    setShowDesignKitPreview(true);
+                  }}
+                  style={styles.kitPill}
+                >
+                  <Text style={[typography.caption, styles.kitPillText]}>UI Kit</Text>
+                </Pressable>
+              ) : (
+                <View style={styles.topBarSpacer} />
+              )}
             </View>
 
             <View style={styles.stage}>

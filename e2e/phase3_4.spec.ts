@@ -12,7 +12,7 @@ test.describe('Deckoviz Phases 3 & 4 User Stories (Orb & Capture Drawer)', () =>
       }
     });
 
-    await page.goto('/');
+    await page.goto('/?dev=1');
 
     await expect(page.getByTestId('voice-screen-shell')).toBeVisible();
     await expect(page.getByTestId('living-orb-button')).toBeVisible();
@@ -31,14 +31,14 @@ test.describe('Deckoviz Phases 3 & 4 User Stories (Orb & Capture Drawer)', () =>
     await page.getByTestId('voice-state-chip-thinking').click();
     await expect(page.getByTestId('voice-state-badge')).toContainText(/thinking/i);
 
-    const initialReflection = await page
+    const initialReflection = (await page
       .getByTestId('latest-ai-reflection')
-      .innerText();
+      .getAttribute('aria-label')) ?? '';
     await page.getByTestId('voice-state-chip-speaking').click();
     await expect(page.getByTestId('voice-state-badge')).toContainText(/speaking/i);
-    const updatedReflection = await page
+    const updatedReflection = (await page
       .getByTestId('latest-ai-reflection')
-      .innerText();
+      .getAttribute('aria-label')) ?? '';
     expect(updatedReflection.length).toBeGreaterThan(10);
     expect(updatedReflection).not.toBe(initialReflection);
 
@@ -55,7 +55,11 @@ test.describe('Deckoviz Phases 3 & 4 User Stories (Orb & Capture Drawer)', () =>
     expect(orbCoPilot).not.toBeNull();
     if (orbBefore && orbCoPilot) {
       expect(orbCoPilot.width).toBeLessThan(orbBefore.width);
-      expect(orbCoPilot.y).toBeLessThan(orbBefore.y);
+      // The orb shrinks toward the centre of the free band above the sheet;
+      // its centre must never drop (bounding-box top moves down as it scales).
+      expect(orbCoPilot.y + orbCoPilot.height / 2).toBeLessThanOrEqual(
+        orbBefore.y + orbBefore.height / 2 + 2
+      );
     }
 
     // US-09: Expand drawer, capture AI thought chip, append custom note, and Pin to Journal

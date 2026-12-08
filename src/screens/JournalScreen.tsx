@@ -23,7 +23,7 @@ import Animated, {
 import { CanvasCardTint, CanvasItem } from '../types/app';
 import { colors, radii, shadows, spacing, springs } from '../theme/tokens';
 import { fontFamilies, typography } from '../theme/typography';
-import { useAppStore } from '../store/appStore';
+import { appStore, useAppStore } from '../store/appStore';
 import { triggerLightHaptic } from '../utils/haptics';
 import { GlassSurface } from '../components/ui/GlassSurface';
 import { TactileButton } from '../components/ui/TactileButton';
@@ -41,6 +41,7 @@ import {
   CardTransitionDelta,
   clampBoardPan,
   clampZoom,
+  computeBoardFitTransform,
   computeBoardHeight,
   computeCardTransitionDelta,
   estimateCompactCardRects,
@@ -79,7 +80,27 @@ export const JournalScreen: React.FC = () => {
     x: spacing.sm,
     y: 52,
   });
+  const canvasViewportSizeRef = useRef<{ width: number; height: number } | null>(null);
+  // Size used by the last automatic fit, so a late real layout can correct it.
+  const lastAutoFitRef = useRef<{ width: number; height: number; at: number } | null>(null);
   const transitionCounterRef = useRef(0);
+  // Cards present at launch are "seen"; anything added later (e.g. pinned from
+  // Voice) plays a staggered entrance the next time the journal is on screen.
+  const seenCardIdsRef = useRef<Set<string>>(new Set(canvasItems.map((i) => i.id)));
+  const [entranceTimes, setEntranceTimes] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (activeTab !== 'journal') return;
+    const fresh = canvasItems.filter((i) => !seenCardIdsRef.current.has(i.id));
+    if (fresh.length === 0) return;
+    const now = Date.now();
+    const next: Record<string, number> = {};
+    fresh.forEach((item, idx) => {
+      seenCardIdsRef.current.add(item.id);
+      next[item.id] = now + idx * 90;
+    });
+    setEntranceTimes((prev) => ({ ...prev, ...next }));
+  }, [activeTab, canvasItems]);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const boardHeight = useMemo(() => computeBoardHeight(canvasItems), [canvasItems]);
@@ -111,20 +132,34 @@ export const JournalScreen: React.FC = () => {
     setZoomPercent(Math.round(scale * 100));
   }, []);
 
-  const resetBoardTransform = useCallback(
-    (animate = true) => {
-      if (animate) {
-        boardScale.value = withSpring(CANVAS_DEFAULT_ZOOM, springs.gentle);
-        boardTranslateX.value = withSpring(0, springs.gentle);
-        boardTranslateY.value = withSpring(0, springs.gentle);
-      } else {
-        boardScale.value = CANVAS_DEFAULT_ZOOM;
-        boardTranslateX.value = 0;
-        boardTranslateY.value = 0;
+  const getCanvasViewportSize = useCallback(() => {
+    return (
+      canvasViewportSizeRef.current ?? {
+        width: viewport.width - spacing.sm * 2,
+        height: viewport.height - expandedViewportOffsetRef.current.y - 96,
       }
-      syncZoomPercent(CANVAS_DEFAULT_ZOOM);
+    );
+  }, [viewport.width, viewport.height]);
+
+  /** Frames every card in the canvas viewport (overview), never above 100%. */
+  const fitBoardToView = useCallback(
+    (animate = true, items = canvasItems) => {
+      const size = getCanvasViewportSize();
+      const fit = computeBoardFitTransform(items, size.width, size.height);
+      lastAutoFitRef.current = { ...size, at: Date.now() };
+      if (animate) {
+        boardScale.value = withSpring(fit.zoom, springs.gentle);
+        boardTranslateX.value = withSpring(fit.x, springs.gentle);
+        boardTranslateY.value = withSpring(fit.y, springs.gentle);
+      } else {
+        boardScale.value = fit.zoom;
+        boardTranslateX.value = fit.x;
+        boardTranslateY.value = fit.y;
+      }
+      syncZoomPercent(fit.zoom);
+      return fit;
     },
-    [boardScale, boardTranslateX, boardTranslateY, syncZoomPercent]
+    [canvasItems, getCanvasViewportSize, boardScale, boardTranslateX, boardTranslateY, syncZoomPercent]
   );
 
   const prepareModeTransition = useCallback(
@@ -141,7 +176,7 @@ export const JournalScreen: React.FC = () => {
       const expOrigin = expandedViewportOffsetRef.current;
 
       if (nextMode === 'expanded') {
-        resetBoardTransform(false);
+        const fit = fitBoardToView(false);
         hudFade.value = 0;
         hudFade.value = withTiming(1, { duration: 280 });
         gridFade.value = 0.2;
@@ -166,18 +201,26 @@ export const JournalScreen: React.FC = () => {
                 height: 180,
               });
           const toRect: CardRect = {
-            x: expOrigin.x + item.x,
-            y: expOrigin.y + item.y,
-            width: item.width,
+            x: expOrigin.x + fit.x + item.x * fit.zoom,
+            y: expOrigin.y + fit.y + item.y * fit.zoom,
+            width: item.width * fit.zoom,
             height: fromRect.height,
           };
-          deltas[item.id] = computeCardTransitionDelta({
+          const screenDelta = computeCardTransitionDelta({
             item,
             toExpanded: true,
             fromRect,
             toRect,
             transitionKey,
           });
+          // Cards live inside the scaled board, so convert the screen-space
+          // morph offsets into board-local units.
+          deltas[item.id] = {
+            ...screenDelta,
+            dx: screenDelta.dx / fit.zoom,
+            dy: screenDelta.dy / fit.zoom,
+            fromWidth: Math.max(140, Math.round(fromRect.width / fit.zoom)),
+          };
         }
       } else {
         const scale = boardScale.value;
@@ -227,7 +270,7 @@ export const JournalScreen: React.FC = () => {
     [
       canvasItems,
       viewport.width,
-      resetBoardTransform,
+      fitBoardToView,
       hudFade,
       gridFade,
       boardScale,
@@ -407,8 +450,8 @@ export const JournalScreen: React.FC = () => {
 
   const handleTidyLayout = useCallback(() => {
     tidyCanvasItems(24);
-    resetBoardTransform();
-  }, [tidyCanvasItems, resetBoardTransform]);
+    fitBoardToView(true, appStore.getState().canvasItems);
+  }, [tidyCanvasItems, fitBoardToView]);
 
   const handleOpenNoteComposer = useCallback(() => {
     setShowNoteComposer(true);
@@ -550,6 +593,7 @@ export const JournalScreen: React.FC = () => {
                 <CanvasCard
                   key={item.id}
                   item={item}
+                  entranceAt={entranceTimes[item.id]}
                   isExpanded={false}
                   compactMaxWidth={compactMaxWidth}
                   boardZoom={boardScale}
@@ -610,14 +654,14 @@ export const JournalScreen: React.FC = () => {
                 <Pressable
                   testID="canvas-reset-view-button"
                   accessibilityRole="button"
-                  accessibilityLabel="Reset canvas view"
+                  accessibilityLabel="Fit whole board in view"
                   onPress={() => {
                     void triggerLightHaptic();
-                    resetBoardTransform();
+                    fitBoardToView();
                   }}
                   style={styles.hudChip}
                 >
-                  <Text style={[typography.caption, styles.hudChipText]}>Reset</Text>
+                  <Text style={[typography.caption, styles.hudChipText]}>Fit</Text>
                 </Pressable>
               </View>
             </GlassSurface>
@@ -632,6 +676,23 @@ export const JournalScreen: React.FC = () => {
                   x: spacing.sm + event.nativeEvent.layout.x,
                   y: event.nativeEvent.layout.y,
                 };
+                const measured = {
+                  width: event.nativeEvent.layout.width,
+                  height: event.nativeEvent.layout.height,
+                };
+                canvasViewportSizeRef.current = measured;
+                // The expand fit runs before the canvas has laid out (it uses an
+                // estimate). If the real size differs, quietly re-frame — but only
+                // right after expanding, never after the user has moved the view.
+                const last = lastAutoFitRef.current;
+                if (
+                  last &&
+                  Date.now() - last.at < 1200 &&
+                  (Math.abs(last.width - measured.width) > 2 ||
+                    Math.abs(last.height - measured.height) > 2)
+                ) {
+                  fitBoardToView(true);
+                }
               }}
             >
               <Animated.View
@@ -662,6 +723,7 @@ export const JournalScreen: React.FC = () => {
                   <CanvasCard
                     key={item.id}
                     item={item}
+                    entranceAt={entranceTimes[item.id]}
                     isExpanded
                     boardZoom={boardScale}
                     boardHeight={boardHeight}

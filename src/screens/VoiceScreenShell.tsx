@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   LayoutChangeEvent,
   Pressable,
@@ -21,27 +21,15 @@ import { GlobularOrb } from '../components/voice/GlobularOrb';
 import { TranscriptPill } from '../components/voice/TranscriptPill';
 import { VoiceControlsBar } from '../components/voice/VoiceControlsBar';
 import { CaptureDrawer } from '../components/voice/CaptureDrawer';
+import {
+  computeDrawerMetrics,
+  OrbDrawerLayout,
+} from '../components/voice/drawerGeometry';
 import { GlassSurface } from '../components/ui/GlassSurface';
 import { triggerLightHaptic } from '../utils/haptics';
 
-const VOICE_STATE_COPY: Record<VoiceState, { title: string; subtitle: string }> = {
-  idle: {
-    title: 'Calm & Ready',
-    subtitle: 'Tap to talk with Vizzy or pull up Capture to jot a thought.',
-  },
-  listening: {
-    title: 'Listening Attentively',
-    subtitle: 'Capturing tone, cadence, and room mood cues…',
-  },
-  thinking: {
-    title: 'Weaving Context',
-    subtitle: 'Synthesizing atmosphere & literary reflections…',
-  },
-  speaking: {
-    title: 'Vizzy Speaking',
-    subtitle: 'Sharing a tailored reflection you can pin to your journal.',
-  },
-};
+/** Fraction of the orb canvas covered by the visible sphere (shader base radius ≈ 0.292). */
+const ORB_SPHERE_FRACTION = 0.6;
 
 export const VoiceScreenShell: React.FC = () => {
   const insets = useSafeAreaInsets();
@@ -63,6 +51,8 @@ export const VoiceScreenShell: React.FC = () => {
   const promoteScratchNoteToJournal = useAppStore((s) => s.promoteScratchNoteToJournal);
   const saveSnippetToJournal = useAppStore((s) => s.saveSnippetToJournal);
   const pinNoteToJournal = useAppStore((s) => s.pinNoteToJournal);
+  const showDevTools = useAppStore((s) => s.showDevTools);
+  const setShowDevTools = useAppStore((s) => s.setShowDevTools);
 
   const isVoiceActive = activeTab === 'voice' && !showDesignKitPreview;
 
@@ -71,6 +61,8 @@ export const VoiceScreenShell: React.FC = () => {
   );
   const [isDemoAutoPlaying, setIsDemoAutoPlaying] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [orbRegionY, setOrbRegionY] = useState(0);
+  const [orbOffsetY, setOrbOffsetY] = useState(0);
 
   const drawerProgress = useSharedValue(0);
   const talkTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -238,13 +230,43 @@ export const VoiceScreenShell: React.FC = () => {
   };
 
   const isCompactViewport = stageHeight < 610;
-  const orbSize = isCompactViewport ? 164 : 200;
+  // The orb is the hero: size it from the space left after the caption,
+  // controls and collapsed drawer peek, not from a fixed constant.
+  const orbSize = Math.round(
+    Math.max(220, Math.min(windowDims.width - spacing.md, stageHeight - 300, 430))
+  );
+
+  // Where the orb should land at each drawer detent: centred in the free band
+  // above the sheet, scaled so the sphere never collides with sheet or switcher.
+  const orbDrawerLayout = useMemo<OrbDrawerLayout>(() => {
+    const metrics = computeDrawerMetrics(stageHeight, insets.bottom);
+    const restCenterY = orbRegionY + orbOffsetY + orbSize / 2;
+    const sphere = orbSize * ORB_SPHERE_FRACTION;
+
+    const halfBand = stageHeight - (metrics.drawerHeight - metrics.halfY);
+    const expandedBand = stageHeight - metrics.drawerHeight;
+
+    const halfScale = Math.min(0.72, (halfBand * 0.74) / sphere);
+    const expandedScale = Math.min(halfScale, (expandedBand * 0.8) / sphere);
+
+    return {
+      halfLift: Math.max(0, restCenterY - halfBand / 2),
+      expandedLift: Math.max(0, restCenterY - expandedBand / 2),
+      halfScale,
+      expandedScale,
+      expandedOpacity: 1,
+    };
+  }, [stageHeight, insets.bottom, orbRegionY, orbOffsetY, orbSize]);
+
+  const handleOrbLongPress = useCallback(() => {
+    setShowDevTools(!showDevTools);
+  }, [setShowDevTools, showDevTools]);
 
   const badgeAnimatedStyle = useAnimatedStyle(() => {
     const progress = drawerProgress.value;
     return {
-      transform: [{ translateY: -Math.min(progress, 1) * 28 }],
-      opacity: Math.max(0.25, 1 - Math.max(0, progress - 1) * 0.75),
+      opacity: Math.max(0, 1 - progress * 2.2),
+      transform: [{ translateY: -Math.min(progress, 1) * 20 }],
     };
   });
 
@@ -269,41 +291,42 @@ export const VoiceScreenShell: React.FC = () => {
           isCompactViewport && styles.mainContentCompact,
         ]}
       >
-        <View style={styles.orbRegion}>
-          <GlobularOrb
-            voiceState={voiceState}
-            isActive={isVoiceActive}
-            drawerProgress={drawerProgress}
-            onPress={handleCycleState}
-            size={orbSize}
-            testID="living-orb-button"
-          />
+        <View
+          style={styles.orbRegion}
+          onLayout={(e) => setOrbRegionY(e.nativeEvent.layout.y)}
+        >
+          <View onLayout={(e) => setOrbOffsetY(e.nativeEvent.layout.y)}>
+            <GlobularOrb
+              voiceState={voiceState}
+              isActive={isVoiceActive}
+              drawerProgress={drawerProgress}
+              drawerLayout={orbDrawerLayout}
+              onPress={handleCycleState}
+              onLongPress={handleOrbLongPress}
+              size={orbSize}
+              testID="living-orb-button"
+            />
+          </View>
 
-          <Animated.View style={[styles.metaStack, badgeAnimatedStyle]}>
+          <Animated.View
+            style={[
+              styles.metaStack,
+              { marginTop: -orbSize * 0.16 },
+              badgeAnimatedStyle,
+            ]}
+            pointerEvents="none"
+          >
             <View testID="voice-state-badge" style={styles.stateBadge}>
               <View
                 style={[
                   styles.stateDot,
-                  voiceState === 'speaking' && styles.stateDotActive,
+                  voiceState !== 'idle' && styles.stateDotActive,
                 ]}
               />
               <Text style={[typography.label, styles.stateLabel]}>
                 {voiceState}
               </Text>
             </View>
-            <Text
-              key={`state-title-${voiceState}`}
-              style={[
-                typography.editorialTitle,
-                styles.stateTitle,
-                isCompactViewport && styles.stateTitleCompact,
-              ]}
-            >
-              {VOICE_STATE_COPY[voiceState].title}
-            </Text>
-            <Text style={[typography.caption, styles.stateSubtitle]}>
-              {VOICE_STATE_COPY[voiceState].subtitle}
-            </Text>
           </Animated.View>
         </View>
 
@@ -325,6 +348,7 @@ export const VoiceScreenShell: React.FC = () => {
               onSelectState={handleSelectState}
               onCycleState={handleCycleState}
               onToggleDemoAutoPlay={handleToggleDemoAutoPlay}
+              showDevControls={showDevTools}
             />
           </Animated.View>
         </View>
@@ -455,10 +479,10 @@ const styles = StyleSheet.create({
     paddingBottom: 100,
   },
   orbRegion: {
+    flex: 1,
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 2,
   },
   metaStack: {
     width: '100%',
@@ -469,8 +493,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 4,
     borderRadius: radii.pill,
     backgroundColor: colors.glassSurfaceStrong,
     borderWidth: 1,
@@ -486,31 +510,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.tealGlow,
   },
   stateLabel: {
-    color: colors.navyPrimary,
-  },
-  stateTitle: {
-    width: '100%',
-    color: colors.navyPrimary,
-    textAlign: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  stateTitleCompact: {
-    fontSize: 25,
-    lineHeight: 30,
-  },
-  stateSubtitle: {
-    width: '100%',
-    color: colors.navyMuted,
-    textAlign: 'center',
-    maxWidth: 320,
-    paddingHorizontal: spacing.sm,
+    color: colors.navySecondary,
+    fontSize: 10,
+    letterSpacing: 1.4,
   },
   lowerStack: {
     width: '100%',
-    gap: spacing.sm + 2,
+    alignItems: 'center',
+    gap: spacing.md,
   },
   controlsWrap: {
     width: '100%',
+    maxWidth: 340,
     position: 'relative',
     zIndex: 20,
   },

@@ -76,6 +76,8 @@ export interface AppState {
   unreadJournalCount: number;
   lastSavedToast: ToastNotice | null;
   showDesignKitPreview: boolean;
+  /** Demo/dev affordances (UI Kit, manual orb states). Hidden by default. */
+  showDevTools: boolean;
 }
 
 export interface AppActions {
@@ -104,6 +106,7 @@ export interface AppActions {
   clearJournalBadge: () => void;
   dismissToast: () => void;
   setShowDesignKitPreview: (visible: boolean) => void;
+  setShowDevTools: (visible: boolean) => void;
   resetStore: () => void;
 }
 

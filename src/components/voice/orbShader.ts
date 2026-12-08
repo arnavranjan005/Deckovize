@@ -172,19 +172,19 @@ half4 main(float2 fragCoord) {
   float rippleWave = sin(rippleDist * 22.0 - (1.0 - u_ripple) * 13.0) * exp(-rippleDist * 5.0) * u_ripple * 0.032;
 
   float ampBoost = 1.0 + u_amplitude * 0.45;
-  float baseRadius = (0.232 + sin(t * 0.85) * 0.008 + u_amplitude * 0.020) * u_radiusScale;
+  float baseRadius = (0.292 + sin(t * 0.85) * 0.009 + u_amplitude * 0.024) * u_radiusScale;
   float displacedRadius = baseRadius + (harmonic * u_wobble * 0.65 + fbmDisp * u_wobble * 0.85) * ampBoost + rippleWave;
 
   float dist = r - displacedRadius;
 
   // Smooth antialiasing & soft outer halo that fades strictly to 0 before canvas edge (no box clipping)
   float sphereMask = 1.0 - smoothstep(-0.012, 0.014, dist);
-  float haloFalloff = exp(-max(dist, 0.0) * (15.5 - u_halo * 4.5));
-  float edgeFade = 1.0 - smoothstep(0.32, 0.47, r);
+  float haloFalloff = exp(-max(dist, 0.0) * (17.0 - u_halo * 5.0));
+  float edgeFade = 1.0 - smoothstep(0.38, 0.495, r);
 
   // Listening mode: concentric expanding acoustic sonar pulse ring in the outer halo
   float pulseWave = fract(u_time * 0.58);
-  float ringRadius = displacedRadius + 0.02 + pulseWave * 0.13;
+  float ringRadius = displacedRadius + 0.018 + pulseWave * 0.15;
   float ringBand = exp(-pow((r - ringRadius) * 26.0, 2.0)) * (1.0 - pulseWave) * u_ringPulse * (1.0 - sphereMask);
 
   float haloAlpha = (haloFalloff * (0.24 + u_halo * 0.34 + u_amplitude * 0.14) + ringBand * 0.42) * edgeFade * (1.0 - sphereMask * 0.82);
@@ -197,16 +197,35 @@ half4 main(float2 fragCoord) {
   float swirlStrength = smoothstep(0.55, 1.35, u_swirl);
 
   // 3D depth shading: deep navy core slightly offset for lighting -> icy teal subsurface rim
-  float litDist = length(uv - float2(0.022, 0.030));
+  float litDist = length(uv - float2(0.028, 0.038));
   float edgeRatio = clamp(litDist / max(displacedRadius, 0.001), 0.0, 1.0);
-  float3 interiorColor = mix(u_coreColor, u_midColor, smoothstep(0.16, 0.74, edgeRatio + (eddy - 0.5) * 0.34));
+  float3 interiorColor = mix(u_coreColor, u_midColor, smoothstep(0.05, 0.62, edgeRatio + (eddy - 0.5) * 0.34));
+
+  // Drifting inner light lobes: two soft caustic glows that wander inside the
+  // sphere so the core reads as luminous liquid glass rather than a flat dark ball.
+  float rr = max(displacedRadius * displacedRadius, 0.0001);
+  float2 l1 = float2(cos(t * 0.53), sin(t * 0.71)) * displacedRadius * 0.42;
+  float2 l2 = float2(cos(t * 0.37 + 2.1), sin(t * 0.49 + 1.3)) * displacedRadius * 0.48;
+  float2 d1 = uv - l1;
+  float2 d2 = uv - l2;
+  float glow1 = exp(-dot(d1, d1) / (rr * 0.16));
+  float glow2 = exp(-dot(d2, d2) / (rr * 0.10));
+  float lobeMix = clamp((glow1 * 0.42 + glow2 * 0.30) * (0.75 + u_amplitude * 1.6), 0.0, 0.62);
+  interiorColor = mix(interiorColor, mix(u_midColor, u_tealColor, 0.6), lobeMix);
+
+  // Subsurface scatter: light pooling in the lower hemisphere
+  float subsurface = smoothstep(0.1, 1.0, uv.y / max(displacedRadius, 0.001)) * 0.32;
+  interiorColor = mix(interiorColor, u_tealColor * 0.85, subsurface);
   float rimGlow = pow(clamp(r / max(displacedRadius, 0.001), 0.0, 1.0), 2.15) * (0.76 + u_amplitude * 0.34 + eddy * 0.28);
   interiorColor = mix(interiorColor, u_tealColor, clamp(rimGlow, 0.0, 0.94));
   interiorColor = mix(interiorColor, u_tealColor * 1.08, vortexRibbon * swirlStrength * 0.55 * (1.0 - edgeRatio * 0.35));
 
   // Crisp upper-left glass specular highlight
-  float2 specOffset = uv - float2(-0.078, -0.086);
-  float specular = exp(-dot(specOffset, specOffset) * 52.0) * (0.42 + u_halo * 0.16);
+  float2 specOffset = uv - float2(-0.098, -0.108);
+  float specular = exp(-dot(specOffset, specOffset) * 40.0) * (0.40 + u_halo * 0.16);
+  // Thin fresnel rim line for glassy definition against the light canvas
+  float fresnel = exp(-pow(dist * 90.0, 2.0)) * 0.22;
+  interiorColor += float3(0.80, 0.97, 1.0) * fresnel;
   interiorColor += float3(0.88, 0.98, 1.0) * specular;
 
   float totalAlpha = clamp(sphereMask + haloAlpha, 0.0, 1.0);

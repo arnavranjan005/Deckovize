@@ -32,10 +32,18 @@ test.describe('Deckoviz Phase 5 User Stories (Expandable Multimodal Journal)', (
     await expect(page.getByTestId('spatial-canvas-grid')).toBeVisible();
     await expect(page.getByTestId('spatial-canvas-hud')).toBeVisible();
 
+    // Expanding opens fit-to-view (whole board framed, never above 100%)
+    const readZoom = async () =>
+      Number((await page.getByTestId('canvas-zoom-label').innerText()).replace('%', ''));
+    await page.waitForTimeout(500);
+    const fittedZoom = await readZoom();
+    expect(fittedZoom).toBeGreaterThan(0);
+    expect(fittedZoom).toBeLessThanOrEqual(100);
     await page.getByTestId('canvas-zoom-in-button').click();
-    await expect(page.getByTestId('canvas-zoom-label')).toHaveText('120%');
+    await expect(page.getByTestId('canvas-zoom-label')).toHaveText(`${fittedZoom + 20}%`);
     await page.getByTestId('canvas-reset-view-button').click();
-    await expect(page.getByTestId('canvas-zoom-label')).toHaveText('100%');
+    await expect(page.getByTestId('canvas-zoom-label')).toHaveText(`${fittedZoom}%`);
+    await page.waitForTimeout(600);
 
     // US-13: Freeform drag card on expanded canvas and verify persistence
     const noteCard = page.getByTestId('journal-card-card-seed-quote');

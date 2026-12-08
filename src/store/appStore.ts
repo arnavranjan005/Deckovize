@@ -32,6 +32,11 @@ function nextId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${idSequence}`;
 }
 
+function readDevToolsFlag(): boolean {
+  if (typeof window === 'undefined' || !window.location?.search) return false;
+  return /[?&]dev=1\b/.test(window.location.search);
+}
+
 function getInitialState(): AppState {
   return {
     activeTab: 'voice',
@@ -43,6 +48,7 @@ function getInitialState(): AppState {
     unreadJournalCount: 0,
     lastSavedToast: null,
     showDesignKitPreview: false,
+    showDevTools: readDevToolsFlag(),
   };
 }
 
@@ -480,6 +486,10 @@ export function createAppStore(): StoreApi<AppStore> {
 
     setShowDesignKitPreview: (visible) => {
       set({ showDesignKitPreview: visible });
+    },
+
+    setShowDevTools: (visible) => {
+      set({ showDevTools: visible });
     },
 
     resetStore: () => {

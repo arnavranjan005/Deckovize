@@ -312,4 +312,27 @@ describe('canvasGeometry (Phase 5 spatial canvas math)', () => {
     expect(extremeDelta.dx).toBe(-720);
     expect(extremeDelta.dy).toBe(720);
   });
+
+  it('computeBoardFitTransform frames every card inside the viewport without zooming past 100%', () => {
+    const { computeBoardFitTransform, estimateCardHeight } = require('../../src/components/journal/canvasGeometry');
+    const { INITIAL_CANVAS_ITEMS } = require('../../src/data/seedContent');
+    const vw = 374;
+    const vh = 460;
+    const fit = computeBoardFitTransform(INITIAL_CANVAS_ITEMS, vw, vh);
+    expect(fit.zoom).toBeLessThanOrEqual(1);
+    for (const item of INITIAL_CANVAS_ITEMS) {
+      const left = fit.x + item.x * fit.zoom;
+      const top = fit.y + item.y * fit.zoom;
+      const right = left + item.width * fit.zoom;
+      const bottom = top + estimateCardHeight(item) * fit.zoom;
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(vw);
+      expect(bottom).toBeLessThanOrEqual(vh);
+    }
+
+    // A single small card is never magnified beyond 100%
+    const single = computeBoardFitTransform([INITIAL_CANVAS_ITEMS[0]], 2000, 2000);
+    expect(single.zoom).toBe(1);
+  });
 });

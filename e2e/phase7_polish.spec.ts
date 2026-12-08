@@ -39,7 +39,7 @@ test.describe('Deckoviz Polish & Conversational Flow (Items 1–3)', () => {
     }
 
     // US-22: Simulated Tap-to-Talk conversational loop (idle -> listening -> thinking -> speaking -> idle)
-    const initialAiText = await page.getByTestId('latest-ai-reflection').innerText();
+    const initialAiText = (await page.getByTestId('latest-ai-reflection').getAttribute('aria-label')) ?? '';
     await page.getByTestId('voice-talk-button').click();
     await expect(page.getByTestId('voice-state-badge')).toContainText(/listening/i);
 
@@ -51,7 +51,7 @@ test.describe('Deckoviz Polish & Conversational Flow (Items 1–3)', () => {
     await expect(page.getByTestId('voice-state-badge')).toContainText(/speaking/i, {
       timeout: 3000,
     });
-    const nextAiText = await page.getByTestId('latest-ai-reflection').innerText();
+    const nextAiText = (await page.getByTestId('latest-ai-reflection').getAttribute('aria-label')) ?? '';
     expect(nextAiText).not.toBe(initialAiText);
 
     await expect(page.getByTestId('voice-state-badge')).toContainText(/idle/i, {

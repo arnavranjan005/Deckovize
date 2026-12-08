@@ -14,6 +14,8 @@ export interface VoiceControlsBarProps {
   onSelectState: (state: VoiceState) => void;
   onCycleState: () => void;
   onToggleDemoAutoPlay: () => void;
+  /** Show the manual orb-state tray toggle (demo/dev only). */
+  showDevControls?: boolean;
 }
 
 const STATE_ITEMS: Array<{ state: VoiceState; shortLabel: string }> = [
@@ -37,6 +39,7 @@ export const VoiceControlsBar: React.FC<VoiceControlsBarProps> = ({
   onSelectState,
   onCycleState,
   onToggleDemoAutoPlay,
+  showDevControls = false,
 }) => {
   const [showManualStates, setShowManualStates] = useState(false);
 
@@ -66,6 +69,7 @@ export const VoiceControlsBar: React.FC<VoiceControlsBarProps> = ({
           </Text>
         </TactileButton>
 
+        {showDevControls ? (
         <Pressable
           testID="voice-states-toggle"
           accessibilityRole="button"
@@ -87,9 +91,10 @@ export const VoiceControlsBar: React.FC<VoiceControlsBarProps> = ({
             States
           </Text>
         </Pressable>
+        ) : null}
       </View>
 
-      {showManualStates ? (
+      {showDevControls && showManualStates ? (
         <GlassSurface
           testID="voice-manual-states-tray"
           variant="elevated"

@@ -104,27 +104,50 @@ export function resolveNearestDetent(
   return 'collapsed';
 }
 
+export interface OrbDrawerLayout {
+  /** Upward shift (px, positive) of the orb at the half detent. */
+  halfLift: number;
+  /** Upward shift (px, positive) of the orb at the expanded detent. */
+  expandedLift: number;
+  halfScale: number;
+  expandedScale: number;
+  expandedOpacity: number;
+}
+
+export const DEFAULT_ORB_DRAWER_LAYOUT: OrbDrawerLayout = {
+  halfLift: 34,
+  expandedLift: 64,
+  halfScale: 0.66,
+  expandedScale: 0.52,
+  expandedOpacity: 0.35,
+};
+
 /**
  * Maps drawerProgress (0 = collapsed, 1 = half, 2 = expanded) to the living
  * orb's scale, vertical lift, and opacity so Co-Pilot mode cleanly shares space.
+ * Pass a layout computed from the real stage geometry to land the orb in the
+ * free band above the sheet at each detent.
  */
-export function getOrbTransformForProgress(progress: number): OrbTransformState {
+export function getOrbTransformForProgress(
+  progress: number,
+  layout: OrbDrawerLayout = DEFAULT_ORB_DRAWER_LAYOUT
+): OrbTransformState {
   'worklet';
   const clamped = Math.max(0, Math.min(2, progress));
 
   if (clamped <= 1) {
     return {
-      scale: 1 - clamped * 0.34, // 1.0 -> 0.66
-      translateY: clamped === 0 ? 0 : -clamped * 34, // 0 -> -34
+      scale: 1 - clamped * (1 - layout.halfScale),
+      translateY: clamped === 0 ? 0 : -clamped * layout.halfLift,
       opacity: 1,
     };
   }
 
   const t = clamped - 1;
   return {
-    scale: 0.66 - t * 0.14, // 0.66 -> 0.52
-    translateY: -34 - t * 30, // -34 -> -64
-    opacity: 1 - t * 0.65, // 1.0 -> 0.35
+    scale: layout.halfScale + t * (layout.expandedScale - layout.halfScale),
+    translateY: -layout.halfLift - t * (layout.expandedLift - layout.halfLift),
+    opacity: 1 - t * (1 - layout.expandedOpacity),
   };
 }
 

@@ -12,7 +12,11 @@ import Animated, {
 import { VoiceState } from '../../types/app';
 import { springs } from '../../theme/tokens';
 import { triggerLightHaptic } from '../../utils/haptics';
-import { getOrbTransformForProgress } from './drawerGeometry';
+import {
+  DEFAULT_ORB_DRAWER_LAYOUT,
+  getOrbTransformForProgress,
+  OrbDrawerLayout,
+} from './drawerGeometry';
 import { ORB_STATE_CONFIGS } from './orbShader';
 import { SkiaOrbSurface } from './SkiaOrbSurface';
 
@@ -22,6 +26,8 @@ export interface GlobularOrbProps {
   drawerProgress?: SharedValue<number>;
   externalAmplitude?: SharedValue<number>;
   onPress?: () => void;
+  onLongPress?: () => void;
+  drawerLayout?: OrbDrawerLayout;
   size?: number;
   testID?: string;
 }
@@ -32,6 +38,8 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
   drawerProgress,
   externalAmplitude,
   onPress,
+  onLongPress,
+  drawerLayout = DEFAULT_ORB_DRAWER_LAYOUT,
   size = 216,
   testID = 'living-orb-button',
 }) => {
@@ -153,7 +161,10 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
   });
 
   const containerAnimatedStyle = useAnimatedStyle(() => {
-    const drawerTransform = getOrbTransformForProgress(progressRef.value);
+    const drawerTransform = getOrbTransformForProgress(
+      progressRef.value,
+      drawerLayout
+    );
     return {
       opacity: drawerTransform.opacity,
       transform: [
@@ -204,6 +215,15 @@ export const GlobularOrb: React.FC<GlobularOrbProps> = ({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={handlePress}
+        onLongPress={
+          onLongPress
+            ? () => {
+                void triggerLightHaptic();
+                onLongPress();
+              }
+            : undefined
+        }
+        delayLongPress={700}
         style={styles.pressable}
       >
         <Animated.View

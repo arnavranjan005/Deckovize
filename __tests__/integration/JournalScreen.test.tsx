@@ -54,11 +54,18 @@ describe('JournalScreen (Phase 5 Expandable Multimodal Canvas)', () => {
     expect(getByTestId('spatial-canvas-grid')).toBeTruthy();
     expect(queryByTestId('journal-compact-view')).toBeNull();
 
-    expect(getByTestId('canvas-zoom-label').props.children.join('')).toBe('100%');
+    // Expanding frames the whole board (fit-to-view), which is ≤ 100%
+    const readZoom = () =>
+      Number(getByTestId('canvas-zoom-label').props.children.join('').replace('%', ''));
+    const fittedZoom = readZoom();
+    expect(fittedZoom).toBeGreaterThan(0);
+    expect(fittedZoom).toBeLessThanOrEqual(100);
     await fireEvent.press(getByTestId('canvas-zoom-in-button'));
-    expect(getByTestId('canvas-zoom-label').props.children.join('')).toBe('120%');
+    // (Reanimated's jest mock does not persist shared values across renders,
+    // so only assert the direction here; exact steps are covered in e2e.)
+    expect(readZoom()).toBeGreaterThan(fittedZoom);
     await fireEvent.press(getByTestId('canvas-reset-view-button'));
-    expect(getByTestId('canvas-zoom-label').props.children.join('')).toBe('100%');
+    expect(readZoom()).toBe(fittedZoom);
 
     // Scatter a card then run Tidy
     await act(async () => {

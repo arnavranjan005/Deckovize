@@ -14,6 +14,7 @@ import Animated, {
   SharedValue,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withSpring,
 } from 'react-native-reanimated';
 import { CanvasCardTint, CanvasItem } from '../../types/app';
@@ -59,6 +60,8 @@ export interface CanvasCardProps {
   boardHeight?: number;
   isSelected: boolean;
   transitionDelta?: CardTransitionDelta;
+  /** Epoch ms at which this card should play its first-seen entrance. */
+  entranceAt?: number;
   onCardLayout?: (id: string, rect: CardRect) => void;
   onSelect: (id: string | null) => void;
   onBringToFront: (id: string) => void;
@@ -75,6 +78,7 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   boardHeight = CANVAS_BOARD_HEIGHT,
   isSelected,
   transitionDelta,
+  entranceAt,
   onCardLayout,
   onSelect,
   onBringToFront,
@@ -95,6 +99,19 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   const targetPadding = isExpanded ? spacing.md + 2 : sizeLayout.compactPadding;
   const targetMinHeight = isExpanded ? 0 : (sizeLayout.compactMinHeight ?? 0);
   const targetImageHeight = sizeLayout.imageHeight;
+
+  // First-seen entrance: a soft spring "settle" onto the page.
+  const entranceWindowOpen =
+    entranceAt !== undefined && Date.now() < entranceAt + 1200;
+  const entrance = useSharedValue(entranceWindowOpen ? 0 : 1);
+
+  useEffect(() => {
+    if (entranceAt === undefined || Date.now() >= entranceAt + 1200) return;
+    const delay = Math.max(0, entranceAt - Date.now()) + 160;
+    entrance.value = 0;
+    entrance.value = withDelay(delay, withSpring(1, springs.gentle));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entranceAt]);
 
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
@@ -281,25 +298,31 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
   );
 
   const animatedContainerStyle = useAnimatedStyle(() => {
+    const e = entrance.value;
+    const enterOpacity = Math.max(0, Math.min(1, e * 1.4));
+    const enterScale = 0.9 + 0.1 * e;
+    const enterRise = (1 - e) * 16;
     if (!isExpanded) {
       return {
         width: animWidth.value,
+        opacity: enterOpacity,
         transform: [
           { translateX: morphX.value },
-          { translateY: morphY.value },
-          { rotate: `${morphRotate.value}deg` },
-          { scale: 1 },
+          { translateY: morphY.value + enterRise },
+          { rotate: `${morphRotate.value + (1 - e) * -2.5}deg` },
+          { scale: enterScale },
         ],
       };
     }
 
     return {
       width: animWidth.value,
+      opacity: enterOpacity,
       transform: [
         { translateX: dragX.value + morphX.value },
-        { translateY: dragY.value + morphY.value },
-        { rotate: `${morphRotate.value}deg` },
-        { scale: liftScale.value },
+        { translateY: dragY.value + morphY.value + enterRise },
+        { rotate: `${morphRotate.value + (1 - e) * -2.5}deg` },
+        { scale: liftScale.value * enterScale },
       ],
     };
   });

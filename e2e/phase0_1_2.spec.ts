@@ -12,7 +12,7 @@ test.describe('Deckoviz Phases 0, 1 & 2 User Stories', () => {
       }
     });
 
-    await page.goto('/');
+    await page.goto('/?dev=1');
 
     // US-01: Boots cleanly in Voice mode on light-mode canvas
     await expect(page.getByTestId('app-shell-root')).toBeVisible();
