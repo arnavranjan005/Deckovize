@@ -18,6 +18,10 @@ test.describe('Deckoviz Phase 6 User Stories (Seeded Content, Polish & Performan
     // US-21: Verify healthy animation frame cadence on Voice screen while orb & backdrop animate
     await expect(page.getByTestId('voice-screen-shell')).toBeVisible();
     await expect(page.getByTestId('living-orb-button')).toBeVisible();
+    // Measure steady-state cadence, not the first frames while CanvasKit's
+    // WASM and the orb shader are still initialising.
+    await expect(page.getByTestId('globular-orb-skia-canvas')).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(800);
     const frameCount = await page.evaluate(
       () =>
         new Promise<number>((resolve) => {

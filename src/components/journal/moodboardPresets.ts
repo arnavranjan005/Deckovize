@@ -15,21 +15,21 @@ export const MOODBOARD_PRESETS: readonly MoodboardPreset[] = [
     title: 'Alabaster Archway',
     defaultCaption: 'Sunlit plaster & sea-glass rim through arched threshold',
     recommendedTint: 'porcelain',
-    source: require('../../../assets/moodboard/alabaster-arch.png'),
+    source: require('../../../assets/moodboard/alabaster-arch.jpg'),
   },
   {
     id: 'seaglass-horizon',
     title: 'Sea-Glass Horizon',
     defaultCaption: 'Translucent coastal mist anchored by midnight navy ripples',
     recommendedTint: 'teal',
-    source: require('../../../assets/moodboard/seaglass-horizon.png'),
+    source: require('../../../assets/moodboard/seaglass-horizon.jpg'),
   },
   {
     id: 'navy-linen',
     title: 'Midnight Linen Study',
     defaultCaption: 'Tactile woven indigo paired with a warm ambient orb glow',
     recommendedTint: 'navy',
-    source: require('../../../assets/moodboard/navy-linen.png'),
+    source: require('../../../assets/moodboard/navy-linen.jpg'),
   },
 ];
 

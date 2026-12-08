@@ -100,6 +100,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.canvasBase,
+    // The breathing aura blobs sit partly off-screen and scale up; clip them so
+    // they never widen the page (horizontal scroll / mobile viewport growth).
+    overflow: 'hidden',
   },
   tealOrb: {
     top: -110,
