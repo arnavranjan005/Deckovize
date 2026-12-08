@@ -113,6 +113,7 @@ export const JournalScreen: React.FC = () => {
   const panStartX = useSharedValue(0);
   const panStartY = useSharedValue(0);
   const pinchStartScale = useSharedValue(CANVAS_DEFAULT_ZOOM);
+  const pinchStart = useSharedValue({ tx: 0, ty: 0, fx: 0, fy: 0 });
   const viewportSV = useSharedValue({ width: 390, height: 640 });
   const boardHeightSV = useSharedValue(boardHeight);
 
@@ -313,17 +314,34 @@ export const JournalScreen: React.FC = () => {
     }
   };
 
+  const compactPinchFired = useSharedValue(false);
   const compactPinchGesture = useMemo(
     () =>
       Gesture.Pinch()
         .enabled(journalMode === 'compact')
-        .onEnd((event) => {
+        .onStart(() => {
           'worklet';
-          if (shouldExpandFromPinch(event.scale)) {
+          compactPinchFired.value = false;
+        })
+        // Expand as soon as the spread passes the threshold, while the fingers
+        // are still moving — feels immediate, and doesn't rely on the end event.
+        .onUpdate((event) => {
+          'worklet';
+          if (!compactPinchFired.value && shouldExpandFromPinch(event.scale)) {
+            compactPinchFired.value = true;
             runOnJS(handleExpandFromPinch)();
           }
         }),
-    [journalMode, handleExpandFromPinch]
+    [journalMode, handleExpandFromPinch, compactPinchFired]
+  );
+
+  // The pad's ScrollView is driven through Gesture.Native() and composed with
+  // the pinch, so the gesture system runs both together. Left to itself, the
+  // native ScrollView on Android claims any vertically-drifting two-finger touch
+  // and the pinch-to-expand never fires.
+  const compactGesture = useMemo(
+    () => Gesture.Simultaneous(Gesture.Native(), compactPinchGesture),
+    [compactPinchGesture]
   );
 
   const boardPanGesture = useMemo(
@@ -331,6 +349,7 @@ export const JournalScreen: React.FC = () => {
       Gesture.Pan()
         .enabled(journalMode === 'expanded')
         .minDistance(6)
+        .maxPointers(1)
         .onStart(() => {
           'worklet';
           panStartX.value = boardTranslateX.value;
@@ -356,14 +375,35 @@ export const JournalScreen: React.FC = () => {
     () =>
       Gesture.Pinch()
         .enabled(journalMode === 'expanded')
-        .onStart(() => {
+        .onStart((event) => {
           'worklet';
           pinchStartScale.value = boardScale.value;
+          pinchStart.value = {
+            tx: boardTranslateX.value,
+            ty: boardTranslateY.value,
+            fx: event.focalX,
+            fy: event.focalY,
+          };
         })
         .onUpdate((event) => {
           'worklet';
           const next = clampZoom(pinchStartScale.value * event.scale);
+          // Zoom around the point between the fingers (board scales from its
+          // top-left), and let a two-finger drift pan the board at the same time.
+          const s0 = pinchStartScale.value;
+          const st = pinchStart.value;
+          const ratio = next / s0;
+          const clamped = clampBoardPan(
+            event.focalX - (st.fx - st.tx) * ratio,
+            event.focalY - (st.fy - st.ty) * ratio,
+            next,
+            viewportSV.value.width,
+            viewportSV.value.height,
+            boardHeightSV.value
+          );
           boardScale.value = next;
+          boardTranslateX.value = clamped.x;
+          boardTranslateY.value = clamped.y;
           runOnJS(syncZoomPercent)(next);
         })
         .onEnd((event) => {
@@ -373,7 +413,7 @@ export const JournalScreen: React.FC = () => {
             runOnJS(handleContractFromPinch)();
           }
         }),
-    [journalMode, pinchStartScale, boardScale, syncZoomPercent, handleContractFromPinch]
+    [journalMode, pinchStartScale, pinchStart, boardScale, boardTranslateX, boardTranslateY, viewportSV, boardHeightSV, syncZoomPercent, handleContractFromPinch]
   );
 
   const spatialBoardGesture = useMemo(
@@ -406,6 +446,13 @@ export const JournalScreen: React.FC = () => {
     syncZoomPercent(next);
   };
 
+  // A new card can land outside the framed part of the board; re-frame so it's
+  // visible as soon as it's added on the expanded canvas.
+  const revealNewCard = () => {
+    if (journalMode !== 'expanded') return;
+    requestAnimationFrame(() => fitBoardToView(true, appStore.getState().canvasItems));
+  };
+
   const handleSubmitNote = () => {
     const trimmed = noteDraft.trim();
     if (!trimmed) return;
@@ -417,6 +464,7 @@ export const JournalScreen: React.FC = () => {
     });
     if (created) {
       setSelectedCardId(created.id);
+      revealNewCard();
     }
     setNoteDraft('');
     setShowNoteComposer(false);
@@ -432,6 +480,7 @@ export const JournalScreen: React.FC = () => {
     });
     if (created) {
       setSelectedCardId(created.id);
+      revealNewCard();
     }
   };
 
@@ -445,6 +494,7 @@ export const JournalScreen: React.FC = () => {
     });
     if (created) {
       setSelectedCardId(created.id);
+      revealNewCard();
     }
   };
 
@@ -560,7 +610,7 @@ export const JournalScreen: React.FC = () => {
           keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
           style={styles.root}
         >
-          <GestureDetector gesture={compactPinchGesture}>
+          <GestureDetector gesture={compactGesture}>
             <ScrollView
               testID="journal-compact-view"
               contentContainerStyle={styles.compactContainer}

@@ -252,6 +252,8 @@ export const CanvasCard: React.FC<CanvasCardProps> = React.memo(({
       Gesture.Pan()
         .enabled(isExpanded && !isEditing)
         .minDistance(4)
+        // One finger drags a card; two fingers fall through to the board pinch.
+        .maxPointers(1)
         .onStart(() => {
           'worklet';
           isDragging.value = true;

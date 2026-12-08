@@ -4,7 +4,7 @@ import { fontFamilies, resolveFontFamily, typography } from '../../src/theme/typ
 describe('Deckoviz Design System Tokens', () => {
   it('defines light-mode porcelain, navy, and icy teal colors', () => {
     expect(colors.canvasBase).toBe('#F6F9FC');
-    expect(colors.navyPrimary).toBe('#0C1F3F');
+    expect(colors.navyPrimary).toBe('#14284A');
     expect(colors.tealGlow).toBe('#5CE1E6');
     expect(themeTokens.radii.card).toBe(radii.card);
     expect(themeTokens.radii.pill).toBe(999);

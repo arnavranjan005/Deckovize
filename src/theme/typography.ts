@@ -1,12 +1,12 @@
 import { Platform, TextStyle } from 'react-native';
 
 export const fontFamilies = {
-  sansRegular: 'PlusJakartaSans_400Regular',
-  sansMedium: 'PlusJakartaSans_500Medium',
-  sansSemiBold: 'PlusJakartaSans_600SemiBold',
-  sansBold: 'PlusJakartaSans_700Bold',
-  serifRegular: 'InstrumentSerif_400Regular',
-  serifItalic: 'InstrumentSerif_400Regular_Italic',
+  sansRegular: 'Inter_400Regular',
+  sansMedium: 'Inter_500Medium',
+  sansSemiBold: 'Inter_600SemiBold',
+  sansBold: 'Inter_700Bold',
+  serifRegular: 'PlayfairDisplay_500Medium',
+  serifItalic: 'PlayfairDisplay_400Regular_Italic',
 } as const;
 
 const fallbackSans = Platform.select({
@@ -57,8 +57,8 @@ export const typography: Record<
   },
   editorialQuote: {
     fontFamily: fontFamilies.serifItalic,
-    fontSize: 22,
-    lineHeight: 30,
+    fontSize: 20,
+    lineHeight: 28,
     ...androidTextFix,
   },
   editorialDate: {

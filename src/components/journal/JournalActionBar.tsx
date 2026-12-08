@@ -105,7 +105,9 @@ const styles = StyleSheet.create({
   },
   barInner: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    // Single row: wrapping let a content-sized bar drop the last button onto a
+    // hidden second line when label widths changed (e.g. with Inter).
+    flexWrap: 'nowrap',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xs + 2,

@@ -8,8 +8,8 @@ export const colors = {
   canvasWarmWash: '#F9FBFD',
 
   // Core Navy Blue anchors
-  navyPrimary: '#0C1F3F',
-  navySecondary: '#132B52',
+  navyPrimary: '#14284A',
+  navySecondary: '#1C3560',
   navyMuted: '#4A607A',
   navySubtle: 'rgba(12, 31, 63, 0.08)',
   navyGlass: 'rgba(19, 43, 82, 0.12)',
@@ -31,7 +31,7 @@ export const colors = {
 
   // Semantic feedback
   successTeal: '#1FA6B2',
-  shadowNavy: '#0C1F3F',
+  shadowNavy: '#14284A',
   white: '#FFFFFF',
 } as const;
 
