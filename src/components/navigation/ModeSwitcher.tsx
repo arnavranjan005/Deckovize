@@ -47,7 +47,9 @@ export const ModeSwitcher: React.FC<ModeSwitcherProps> = ({
     }
   }, [unreadJournalCount, badgePulse]);
 
-  const segmentWidth = Math.max((trackWidth - 8) / 2, 76);
+  // trackWidth is measured inside the glass padding, so each segment is exactly
+  // half of it; subtracting the padding again left a gap beside the Journal pill.
+  const segmentWidth = Math.max(trackWidth / 2, 76);
 
   const pillAnimatedStyle = useAnimatedStyle(() => ({
     width: segmentWidth,
